@@ -1,0 +1,141 @@
+---
+title: "Publicación de Slash Commands"
+description: "Elige dónde aparecen los comandos mediante servidores, carpetas y clases."
+order: 8
+category: "Slash Commands"
+---
+
+## Elegir un destino predeterminado
+
+Un comando que omite el ámbito se publica normalmente de forma global en los servidores donde está instalada la aplicación. Define `slash.guilds` para un bot interno o para probar comandos en servidores conocidos. Los comandos de servidor suelen aparecer rápido y son útiles para comprobar cambios antes de publicarlos para todos.
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  slash: {
+    guilds: '123456789012345678',
+  },
+});
+```
+
+`guilds` acepta un ID como cadena, una cadena con IDs separados por comas o un array de IDs. Usa el array si prefieres separar varios IDs fijos en líneas. Omite el campo para usar el ámbito global por defecto. Los IDs repetidos se rechazan.
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  slash: {
+    guilds: ['123456789012345678', '223456789012345678'],
+  },
+});
+```
+
+## Usar una variable de entorno
+
+Pasa la variable directamente a `guilds`. Usa un ID o varios separados por comas. Spraxium quita espacios alrededor de los IDs y aplica la misma validación que en una configuración literal. Puedes elegir el nombre de la variable. Si la variable está ausente, se publica de forma global, igual que al omitir `guilds`. Una variable definida con valor vacío genera un error de configuración.
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  slash: {
+    guilds: process.env.SLASH_GUILD_IDS,
+  },
+});
+```
+
+```dotenv filename=".env"
+SLASH_GUILD_IDS=123456789012345678,223456789012345678
+```
+
+## Seleccionar por carpeta y por clase
+
+Usa `include` para elegir qué comandos publicar. Una cadena selecciona las clases registradas que se declaran en una carpeta y sus subcarpetas, a partir de la raíz del proyecto. Una clase selecciona un comando concreto. Usa `exclude` para quitar selecciones del resultado. La clase debe seguir declarada en `commands` del módulo y su handler debe registrarse normalmente. Para una o dos excepciones, suele bastar una clase. Si omites `include`, se seleccionan todos los comandos elegibles. Un `include: []` deja la selección vacía. Si un comando coincide con ambas listas, `exclude` tiene prioridad.
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+import { PingCommand } from './src/commands/ping.command';
+import { PreviewCommand } from './src/commands/preview.command';
+
+export default defineConfig({
+  slash: {
+    guilds: [
+      '123456789012345678',
+      {
+        id: '223456789012345678',
+        include: ['src/commands/staff', PingCommand],
+        exclude: [PreviewCommand],
+      },
+    ],
+
+    include: ['src/commands/public', PingCommand],
+  },
+});
+```
+
+## Cuándo usar el campo id
+
+Cada elemento de `guilds` representa un servidor. La cadena `"123456789012345678"` es la forma breve de `{ id: "123456789012345678" }`. Usa el objeto para dar a ese servidor su propio `include` o `exclude`. Si el ID ya aparece como cadena, reemplaza esa entrada por el objeto. Incluye cada servidor una vez.
+
+Un objeto de servidor usa `id` para elegir la guild. Su `include` reemplaza el `include` compartido para ese servidor y su `exclude` se suma a las exclusiones generales. Un ID como cadena usa las reglas generales. El primer servidor del ejemplo recibe la carpeta pública y `PingCommand`. El segundo recibe la carpeta del equipo y `PingCommand`, con `PreviewCommand` excluido.
+
+El build estándar y el comando start de la CLI activan source maps para la selección por carpeta. Si compilas y arrancas el bot por tu cuenta, activa source maps en el bundler y usa `node --enable-source-maps` al iniciarlo.
+
+## Publicar una carpeta en un solo servidor
+
+Si el bot debe publicar solo los comandos de la carpeta `admin` en un servidor, indica el ID en `guilds` y añade la carpeta al `include` compartido. La selección incluye las subcarpetas.
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  slash: {
+    guilds: '123456789012345678',
+
+    include: ['src/commands/admin'],
+  },
+});
+```
+
+Si el bot sirve a dos guilds y solo la primera debe recibir los comandos de `admin`, aplica `exclude` a la segunda. La primera recibe todos los comandos y la segunda recibe los demás. Para que la primera reciba solo `admin`, declárala como un objeto con `id` e `include: ["src/commands/admin"]`.
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  slash: {
+    guilds: [
+      '123456789012345678',
+      {
+        id: '223456789012345678',
+        exclude: ['src/commands/admin'],
+      },
+    ],
+  },
+});
+```
+
+Estos ejemplos usan el destino predeterminado de los comandos de la carpeta. Si un comando tiene `guild` o `scope` explícito en su decorador, Spraxium usa ese destino y aplica sus filtros.
+
+## Cambiar el destino de un comando
+
+Usa `scope: "global"` en el decorador cuando un comando deba publicarse de forma global en un bot cuyo valor predeterminado es por servidor. Usa `guild` con un ID cuando el comando pertenezca a un solo servidor. Elige una de las dos propiedades. Los filtros todavía se aplican a los destinos elegidos por el decorador. Usa guards y permisos para controlar quién puede ejecutar un comando visible.
+
+```typescript
+@SlashCommand({
+  name: 'help',
+  description: 'Show available commands',
+  scope: 'global',
+})
+export class HelpCommand {}
+```
+
+Al iniciar, Spraxium construye un `SlashPublicationPlan` a partir de las clases de comando y sus destinos. Usa ese mapa para publicar los comandos y encontrar el handler en el ámbito donde se registró cada uno.
+
+## Cambiar ámbitos ya publicados
+
+Spraxium reemplaza los comandos de la aplicación en los destinos que administra en la configuración actual. Un servidor configurado con un resultado vacío pierde los comandos anteriores salvo los menús contextuales registrados allí. Al pasar de comandos globales a comandos de servidor, quizá debas limpiar los globales anteriores una vez. Lo mismo se aplica a un servidor retirado de la lista. Los menús contextuales mantienen su propio registro.
+
+[Ver las definiciones de slash commands](/guide/slash-commands-definition-options)

@@ -2,14 +2,14 @@
 name: spraxium-schedule
 description: "Run startup, delayed and recurring jobs with the Spraxium schedule package. Use for cron, intervals, persistence, or shard-safe scheduling."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.11.0"
 ---
 
 # Scheduled jobs
 
 ## Choose the event that should start the job
 
-For calendar work pick `@Cron` with an explicit timezone. For periodic work pick `@Interval`. Read the difference between `@Timeout`, `@AfterOnline` and `@RunOnce` before using a one-time job. Decide what should happen on restart. Register the configuration with `defineSchedule`, import `ScheduleModule` and make the class holding the decorated job a provider reachable from the root module. Use a unique, stable job name so logs and storage refer to the same work.
+For calendar work pick `@Cron` with an explicit timezone. For periodic work pick `@Interval`. Read the difference between `@Timeout`, `@AfterOnline` and `@RunOnce` before using a one-time job. Decide what should happen on restart. Add `@spraxium/schedule` under `plugins` and register the class holding the job as a feature provider. Use a unique, stable job name so logs and storage refer to the same work.
 
 ## Account for shards and jobs that overlap
 
@@ -26,13 +26,13 @@ The following files come from the Spraxium examples. Follow the source links for
 ### apps/schedule-bot/config/schedule.config.ts
 
 ~~~ts
-import { defineSchedule } from '@spraxium/schedule';
+import type { ScheduleConfig } from '@spraxium/schedule';
 
-export const scheduleConfig = defineSchedule({
+export const scheduleConfig = {
   timezone: 'UTC',
   defaultLockTtlMs: 30_000,
   disableAll: false,
-});
+} satisfies ScheduleConfig;
 ~~~
 
 ### apps/schedule-bot/src/modules/jobs/services/scheduled-tasks.service.ts

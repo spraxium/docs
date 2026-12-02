@@ -2,14 +2,14 @@
 name: spraxium-components
 description: "Register button and select handlers, build rows, and carry component context between Discord interactions."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.11.0"
 ---
 
 # Buttons, selects, and component context
 
 ## Start with the action that receives the click
 
-Import `ComponentsModule` using the same root pattern as the example. Define the button or select with the matching decorator and a stable custom ID. Register its execution handler in the feature module and inject the appropriate component service when constructing a row. A link button opens its URL and has no local callback. A select can return one or more values. Use the matching parameter decorators and validate that the value represents an action the current user may take.
+Enable `@spraxium/components` under `plugins` in `spraxium.config.ts`. Define the button or select with the matching decorator and a stable custom ID. Register its execution handler in the feature module and inject the appropriate component service when constructing a row. A link button opens its URL and has no local callback. A select can return one or more values. Use the matching parameter decorators and validate that the value represents an action the current user may take.
 
 ## Handle stale context and mixed clients
 

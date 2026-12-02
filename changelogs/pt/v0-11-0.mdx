@@ -1,0 +1,64 @@
+---
+title: "Spraxium 0.11.0, um novo sistema de plugins"
+summary: "Registre plugins pelo nome do pacote, publique slash commands por servidor e comece com os novos templates da CLI."
+version: "0.11.0"
+date: "2026-12-01"
+banner: "/0.11.0.png"
+tags:
+  - release
+  - core
+  - cli
+published: false
+---
+
+O Spraxium 0.11.0 inclui grandes mudanças no sistema e no funcionamento dos plugins. As integrações agora são declaradas pelo nome do pacote em `plugins` no `spraxium.config.ts`. Quando o bot inicia, o Core carrega o módulo de cada plugin, aplica os valores padrão e valida as opções que você passou.
+
+Em um bot com botões e tarefas agendadas, você pode ativar Components com as opções padrão e configurar o fuso de São Paulo para os jobs de Schedule que não definem um fuso próprio.
+
+~~~typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  plugins: {
+    '@spraxium/components': {},
+
+    '@spraxium/schedule': {
+      timezone: 'America/Sao_Paulo',
+    },
+  },
+});
+~~~
+
+Para atualizar um bot da 0.10, mova as opções que você passava aos helpers para a chave de cada pacote. O Core passa a carregar o módulo do plugin a partir dessa configuração, então retire os imports que só serviam para ativá-lo. Você pode manter as opções num arquivo separado por pacote. [Guia de migração](/pt/guide/config-plugins).
+
+Os plugins da comunidade seguem o mesmo processo. Quem cria o pacote fornece um módulo, um schema para as opções e um manifesto. A CLI encontra o plugin pelo manifesto e usa as declarações do pacote para fornecer os tipos no editor. Rode `spraxium plugin sync` para atualizar esses tipos. Se dois plugins declararem o mesmo ID, o logger aponta os dois e a inicialização para antes da conexão com o Discord. [Como criar um plugin](/pt/guide/config-creating-plugins).
+
+## Slash commands por servidor
+
+A versão também permite definir o destino padrão dos slash commands uma vez por projeto. Use `SLASH_GUILD_IDS` no `.env` para passar um ID ou uma lista separada por vírgulas. Se a variável estiver ausente, a publicação é global por padrão. Um valor vazio gera erro de configuração.
+
+~~~typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  slash: {
+    guilds: process.env.SLASH_GUILD_IDS,
+  },
+});
+~~~
+
+Se você mantém um servidor de teste, pode escolher o que chega lá por pasta ou pela classe do comando. As regras de inclusão e exclusão ficam junto do ID desse servidor. [Exemplos de publicação por servidor](/pt/guide/slash-commands-publishing).
+
+## Novas opções de I18n, Webhook e Signal Client
+
+No I18n, você pode configurar o `pt-BR` como alternativa para uma chave que falta em `pt-PT` antes de recorrer ao idioma padrão. No Webhook, dá para definir quais menções um destino aceita e ajustar essa regra em um envio específico. O Signal Client permite limitar o tempo de espera de cada tentativa de envio ao Discord. [I18n](/pt/guide/i18n-overview) · [Webhook](/pt/guide/webhook-overview) · [Signal Client](/pt/guide/signal-client-basics).
+
+## Novos templates da CLI
+
+O template `moderation-bot` vem com `/mod timeout` e `/mod untimeout`. O `welcome-bot` envia boas-vindas quando alguém entra no servidor. Os dois aparecem no seletor de projetos da CLI.
+
+~~~bash filename="terminal"
+spraxium new meu-bot
+~~~
+
+O template de HTTP saiu do seletor, e o pacote descontinuado saiu do fluxo de atualização do framework. [Templates da CLI](/pt/guide/cli-new) · [Migração para RPC](/pt/guide/rpc-http-migration).

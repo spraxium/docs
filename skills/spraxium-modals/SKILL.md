@@ -2,14 +2,14 @@
 name: spraxium-modals
 description: "Open and handle Discord modals with typed fields, validation, cached values and dynamic context. Use for forms and modal submit handling."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.11.0"
 ---
 
 # Discord modals
 
 ## Follow both interactions
 
-The initial command or component opens the form. Modal submit is a second interaction with data to validate. Keep those boundaries visible in the module. Use `@ModalComponent` to name the form, register the submission `@ModalHandler` and inject `ModalService` into the handler that opens it. Follow the source example for `ComponentsModule` and local service registration. Showing the modal acknowledges the first interaction. Avoid deferring or replying to that interaction before calling the service to open it.
+The initial command or component opens the form. Modal submit is a second interaction with data to validate. Keep those boundaries visible in the module. Use `@ModalComponent` to name the form, register the submission `@ModalHandler` and inject `ModalService` into the handler that opens it. Enable `@spraxium/components` under `plugins` in `spraxium.config.ts` and register the handler in its feature module. Showing the modal acknowledges the first interaction. Avoid deferring or replying to that interaction before calling the service to open it.
 
 ## Give each field a stable ID and rules
 

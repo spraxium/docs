@@ -1,0 +1,78 @@
+---
+title: "Registro de plugins"
+description: "Activa plugins oficiales y de la comunidad por nombre de paquete y organiza sus opciones en un lugar."
+order: 3
+category: "Configuration"
+---
+
+## Activar un paquete instalado
+
+Añade el nombre exacto del paquete npm a `plugins` en `spraxium.config.ts`. Spraxium carga el descriptor del paquete e instala su módulo antes de iniciar los módulos del bot. Un objeto vacío activa un plugin cuyas opciones obligatorias ya tienen valores predeterminados. También puedes usar un paquete con sus imports habituales, como `@spraxium/signal-client` en un backend externo.
+
+En el ejemplo, Components usa los valores predeterminados. I18n carga una referencia llamada `commands` de `./locales/commands` y usa `en-US` como idioma predeterminado. Schedule usa la zona horaria de São Paulo en los jobs cron sin zona propia.
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  plugins: {
+    '@spraxium/components': {},
+
+    '@spraxium/i18n': {
+      defaultLocale: 'en-US',
+      references: [{ name: 'commands', path: './locales/commands' }],
+    },
+
+    '@spraxium/schedule': {
+      timezone: 'America/Sao_Paulo',
+    },
+  },
+});
+```
+
+## Paquetes oficiales que puedes activar
+
+- [`@spraxium/components`](/guide/components-overview). Construye botones, selects y modales con opciones de errores y contexto.
+- [`@spraxium/i18n`](/guide/i18n-overview). Carga traducciones y resuelve idiomas y formas plurales.
+- [`@spraxium/schedule`](/guide/schedule-config-pattern). Ejecuta tareas programadas y coordina sus locks.
+- [`@spraxium/signal`](/guide/signal-bot-runtime). Recibe eventos firmados mediante webhooks de Discord.
+- [`@spraxium/webhook`](/guide/webhook-overview). Envía mensajes a webhooks de Discord mediante alias.
+- [`@spraxium/rpc`](/guide/rpc-configuration). Recibe llamadas autenticadas a métodos desde un backend.
+
+## Opciones en archivos separados
+
+Cuando un plugin tiene varias opciones, puedes exportarlas desde su propio archivo. Conserva los nombres de los paquetes en `spraxium.config.ts` para ver todas las integraciones activas en un lugar. Para una o dos opciones normalmente basta con un objeto en el archivo principal. El tipo exportado por el paquete Schedule verifica las opciones del archivo separado.
+
+```typescript filename="config/schedule.config.ts"
+import type { ScheduleConfig } from '@spraxium/schedule';
+
+export const scheduleOptions = {
+  timezone: 'America/Sao_Paulo',
+  defaultLockTtlMs: 60_000,
+} satisfies ScheduleConfig;
+```
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+import { scheduleOptions } from './config/schedule.config';
+
+export default defineConfig({
+  plugins: {
+    '@spraxium/components': {},
+    '@spraxium/schedule': scheduleOptions,
+  },
+});
+```
+
+## Valores predeterminados, validación y TypeScript
+
+El framework combina los objetos de datos anidados con los valores predeterminados. Los adaptadores suministrados por código conservan sus métodos y su estado. Un array reemplaza el array predeterminado completo. Un valor `undefined` conserva el valor predeterminado. Las opciones inválidas, las propiedades obligatorias ausentes y los IDs de plugin duplicados interrumpen el inicio antes de conectarse a Discord. El logger muestra el paquete y la ruta de la opción en los errores de validación.
+
+Ejecuta `spraxium plugin sync` después de añadir o quitar plugins si necesitas actualizar el autocompletado antes de ejecutar el bot. La CLI también hace este paso durante `spraxium dev` y `spraxium build`. Descubre los plugins mediante sus manifiestos y genera `src/spraxium-plugins.generated.d.ts` con referencias al tipo de opciones exportado por cada paquete. Incluye `src/**/*.d.ts` si tu proyecto TypeScript declara rutas explícitas.
+
+## Migrar desde la 0.10
+
+Mueve el objeto que pasabas a cada helper `define…` a la clave del paquete correspondiente y elimina el import del helper. La entrada de `plugins` ya carga el módulo. Conserva tus módulos de funcionalidades y las clases que utilizan los servicios del plugin.
+
+[Crear un plugin](/guide/config-creating-plugins)

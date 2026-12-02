@@ -1,0 +1,78 @@
+---
+title: "Plugin Registration"
+description: "Activate official and community plugins by package name and keep their options in one place."
+order: 3
+category: "Configuration"
+---
+
+## Activate an installed package
+
+Put the exact npm package name under `plugins` in `spraxium.config.ts`. Spraxium loads the package’s descriptor and installs its module before the bot’s own modules start. An empty object activates a plugin whose required options already have defaults. A feature package can still be installed in a project and used through ordinary imports, as with `@spraxium/signal-client` in an external backend.
+
+In this example, Components uses its defaults. I18n loads a reference called `commands` from `./locales/commands` and uses `en-US` as its default language. Schedule uses the São Paulo time zone for cron jobs that leave their own time zone unset.
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  plugins: {
+    '@spraxium/components': {},
+
+    '@spraxium/i18n': {
+      defaultLocale: 'en-US',
+      references: [{ name: 'commands', path: './locales/commands' }],
+    },
+
+    '@spraxium/schedule': {
+      timezone: 'America/Sao_Paulo',
+    },
+  },
+});
+```
+
+## Official packages you can activate
+
+- [`@spraxium/components`](/guide/components-overview). Builds buttons, selects and modals, with shared error and context options.
+- [`@spraxium/i18n`](/guide/i18n-overview). Loads translations and resolves locale and plural forms.
+- [`@spraxium/schedule`](/guide/schedule-config-pattern). Runs scheduled jobs and coordinates their locks.
+- [`@spraxium/signal`](/guide/signal-bot-runtime). Receives signed events sent via Discord webhooks.
+- [`@spraxium/webhook`](/guide/webhook-overview). Sends outbound messages to Discord webhooks by alias.
+- [`@spraxium/rpc`](/guide/rpc-configuration). Receives authenticated method calls from a backend.
+
+## Options in separate files
+
+When there are several options, give each plugin a file that exports its options. Keep the package names in `spraxium.config.ts` so you can read the active integrations in one place. An inline object is usually enough for a plugin with only one or two options. The example checks the separate file against the Schedule config type exported by its package.
+
+```typescript filename="config/schedule.config.ts"
+import type { ScheduleConfig } from '@spraxium/schedule';
+
+export const scheduleOptions = {
+  timezone: 'America/Sao_Paulo',
+  defaultLockTtlMs: 60_000,
+} satisfies ScheduleConfig;
+```
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+import { scheduleOptions } from './config/schedule.config';
+
+export default defineConfig({
+  plugins: {
+    '@spraxium/components': {},
+    '@spraxium/schedule': scheduleOptions,
+  },
+});
+```
+
+## Defaults, validation and TypeScript
+
+The framework merges nested data objects with the plugin’s defaults. It passes code-supplied adapters with their methods and state intact. An array replaces the default array. Supplying `undefined` leaves the default in place. Invalid values, missing required options and competing plugin IDs stop startup before Discord login. The logger reports the package and validation path.
+
+Run `spraxium plugin sync` after adding or removing plugins if your editor needs the updated options before you run the bot. The CLI also runs this step during `spraxium dev` and `spraxium build`. It uses installed manifests to find plugins and writes `src/spraxium-plugins.generated.d.ts` referring to each package’s exported TypeScript option type. Include `src/**/*.d.ts` in your TypeScript project when using explicit file globs.
+
+## Migrating from 0.10
+
+Move the object you used to pass to each `define…` helper under the corresponding package name, and remove the helper import. The plugin entry now adds its module to the application. Keep your feature modules and the classes that use the plugin’s services where they are.
+
+[Create a plugin](/guide/config-creating-plugins)

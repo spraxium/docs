@@ -2,14 +2,14 @@
 name: spraxium-i18n
 description: "Translate commands and messages with @spraxium/i18n. Use for locale files, interpolation, plural rules, component labels, and preference storage."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.11.0"
 ---
 
 # Translations and locale preferences
 
 ## Keep stable keys across locales
 
-Before adding text, inspect the configured references and look for an existing key. Add the same key to each applicable locale, preserving interpolation variables and plural forms. Use locale IDs that the framework and Discord understand, such as `en-US` and `pt-BR` in the examples. Map the directory through `defineI18n`, keep it available in build and deployment, and import `I18nModule` in the bot. Changing a published key can affect commands, dynamic components and any stored references.
+Before adding text, inspect the configured references and look for an existing key. Add the same key to each applicable locale, preserving interpolation variables and plural forms. Use locale IDs that the framework and Discord understand, such as `en-US` and `pt-BR` in the examples. Use `references` under `plugins["@spraxium/i18n"]` to map the directory, and keep it available at runtime. Changing a published key can affect commands, dynamic components and any stored references.
 
 ## Resolve the language at the boundary
 
@@ -26,9 +26,9 @@ The following files come from the Spraxium examples. Follow the source links for
 ### apps/i18n-bot/config/i18n.config.ts
 
 ~~~ts
-import { defineI18n } from '@spraxium/i18n';
+import type { I18nConfig } from '@spraxium/i18n';
 
-export const i18nConfig = defineI18n({
+export const i18nConfig = {
   defaultLocale: 'en-US',
   references: [
     {
@@ -36,7 +36,7 @@ export const i18nConfig = defineI18n({
       path: './locales',
     },
   ],
-});
+} satisfies I18nConfig;
 ~~~
 
 ### apps/i18n-bot/src/modules/greet/handlers/greet-me-command.handler.ts
