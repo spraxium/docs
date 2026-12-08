@@ -2,14 +2,14 @@
 name: spraxium-rpc
 description: "Add a typed Spraxium RPC operation and call it from a backend. Use for new bot-to-backend integrations, gateway settings and handler troubleshooting."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.11.0"
 ---
 
 # Connect a backend to the bot
 
 ## Separate the two entry points
 
-Keep public URLs, user sessions and server access in the existing backend. Put `@spraxium/rpc` and the gateway module in the bot and `@spraxium/rpc-client` in a server process. Use the same release's contract on each end and validate input and output at runtime. For a project moving from legacy HTTP, use [the dedicated migration skill](https://github.com/spraxium/rpc/blob/main/SKILL.md) as well.
+Keep public URLs, user sessions and server access in the existing backend. Activate `@spraxium/rpc` under `plugins` in `spraxium.config.ts` in the bot, and install `@spraxium/rpc-client` in the backend process. Use the same release's contract on each end and validate input and output at runtime. For a project moving from legacy HTTP, use [the dedicated migration skill](https://github.com/spraxium/rpc/blob/main/SKILL.md) as well.
 
 ## Add a handler and follow the request
 
@@ -112,8 +112,9 @@ export class BotRpcService implements OnApplicationShutdown {
 - [rpc-backends](https://spraxium.com/en/guide/rpc-backends)
 - [rpc-nestjs](https://spraxium.com/en/guide/rpc-nestjs)
 - [rpc-sharding](https://spraxium.com/en/guide/rpc-sharding)
-- [rpc-configuration](https://spraxium.com/en/guide/rpc-configuration)
+- [rpc-nestjs-two-way](https://spraxium.com/en/guide/rpc-nestjs-two-way)
 - [rpc-troubleshooting](https://spraxium.com/en/guide/rpc-troubleshooting)
+- [rpc-node-server](https://spraxium.com/en/guide/rpc-node-server)
 - [examples/bot/src/guild-rpc.service.ts](https://github.com/spraxium/rpc/blob/main/examples/bot/src/guild-rpc.service.ts)
 - [examples/bot/src/app.module.ts](https://github.com/spraxium/rpc/blob/main/examples/bot/src/app.module.ts)
 - [examples/nestjs/src/guild.module.ts](https://github.com/spraxium/rpc/blob/main/examples/nestjs/src/guild.module.ts)

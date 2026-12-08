@@ -1,7 +1,7 @@
 ---
 title: Generating Files
 description: |
-  The spraxium generate command scaffolds framework-aligned files from 19 schematics.
+  The spraxium generate command scaffolds framework-aligned files from 18 schematics.
   Learn how name normalization, target-module selection, and auto-registration work.
 order: 3
 category: CLI
@@ -39,7 +39,7 @@ Writing files manually still makes sense when you are building something intenti
 <Steps>
   <Step title="Resolve schematic">
     The CLI reads the schematic argument or, if missing, presents an interactive
-    list of all 19 available schematics. Aliases are accepted anywhere a full
+    list of all 18 available schematics. Aliases are accepted anywhere a full
     name is accepted, so `g sc ping` is equivalent to `g slash-command ping`.
   </Step>
   <Step title="Normalize the name">
@@ -61,7 +61,7 @@ Writing files manually still makes sense when you are building something intenti
   <Step title="Auto-register in the module">
     When the schematic supports it, the CLI injects the import statement and the
     class name into the correct array inside the target module's `@Module`
-    decorator: `providers`, `listeners`, `controllers`, or `imports`.
+    decorator: `providers`, `listeners`, `commands`, or `handlers`.
   </Step>
 </Steps>
 
@@ -79,7 +79,7 @@ Writing files manually still makes sense when you are building something intenti
 </Dropdown>
 
 <Dropdown title="boot-service (alias bs)">
-  Creates a service that implements *OnApplicationBoot* at `services/<name>.service.ts` and registers it in `providers[]`. The *onBoot* method runs after the container is fully initialized. Use for initialization tasks that depend on other injected services being ready.
+  Creates a service that implements *SpraxiumOnBoot* and *SpraxiumOnShutdown* at `services/<name>.service.ts` and registers it in `providers[]`. The *onBoot* method runs after the container is fully initialized. Use for initialization tasks that depend on other injected services being ready.
 </Dropdown>
 </DropdownGroup>
 
@@ -91,7 +91,7 @@ Writing files manually still makes sense when you are building something intenti
 </Dropdown>
 
 <Dropdown title="signal-listener (alias sl)">
-  Creates a listener that subscribes to Signal server events at `listeners/<name>.listener.ts` and adds it to `listeners[]`. Requires *@spraxium/signal* or *@spraxium/signal-client* to be installed. Use when the bot needs to react to typed internal events from a Signal bus.
+  Creates a listener that subscribes to Signal events at `<name>.signal.ts` decorated with *@SignalListener* and *@OnSignal* and adds it to `providers[]`. Requires *@spraxium/signal* to be installed. Use when the bot needs to react to typed events from a Signal webhook channel.
 </Dropdown>
 </DropdownGroup>
 
@@ -99,11 +99,11 @@ Writing files manually still makes sense when you are building something intenti
 
 <DropdownGroup>
 <Dropdown title="slash-command (alias sc)">
-  Creates a top-level slash command definition class at `src/modules/<module>/` decorated with *@SlashCommand*. The generated file declares the command name, description, and option metadata. Pair it with a *slash-handler* schematic to handle the interaction.
+  Creates a top-level slash command definition class decorated with *@SlashCommand* and adds it to `commands[]`. The generated file declares the command name, description, and option metadata. Pair it with a *slash-handler* schematic to handle the interaction.
 </Dropdown>
 
 <Dropdown title="slash-handler (alias sh)">
-  Creates the interaction handler for a slash command. The generated class is decorated with *@SlashHandler* and exposes an *execute* method that receives the interaction context. Pair with a *slash-command* file that defines the command shape.
+  Creates the interaction handler for a slash command and adds it to `handlers[]`. The generated class is decorated with *@SlashCommandHandler* and exposes a *handle* method that receives the interaction context. Pair with a *slash-command* file that defines the command shape.
 </Dropdown>
 </DropdownGroup>
 
@@ -111,48 +111,35 @@ Writing files manually still makes sense when you are building something intenti
 
 <DropdownGroup>
 <Dropdown title="prefix-command (alias pc)">
-  Creates a prefix command definition class decorated with *@PrefixCommand*. Requires *@spraxium/components* and a configured command prefix. The generated file defines the command trigger, aliases, and argument expectations.
+  Creates a prefix command definition class decorated with *@PrefixCommand* and adds it to `commands[]`. Requires a configured command prefix in `spraxium.config.ts`. The generated file defines the command trigger, aliases, and argument expectations.
 </Dropdown>
 
 <Dropdown title="prefix-handler (alias ph)">
-  Creates the message handler for a prefix command decorated with *@PrefixHandler*. The *execute* method receives the parsed message and arguments. Pair with the corresponding *prefix-command* definition file.
+  Creates the message handler for a prefix command decorated with *@PrefixCommandHandler* and adds it to `handlers[]`. The *handle* method receives the parsed message and arguments. Pair with the corresponding *prefix-command* definition file.
 </Dropdown>
-</DropdownGroup>
-
-### HTTP
-
-<DropdownGroup>
-
 </DropdownGroup>
 
 ### Components
 
 <DropdownGroup>
 <Dropdown title="button (alias btn)">
-  Creates a button interaction handler class decorated with *@Button* and adds it to `providers[]`. The generated class matches interactions by a custom ID prefix. Use when implementing button-based UI flows such as confirmations or paginated responses.
+  Creates a *@Button()* component and *@ButtonHandler()* class in `<name>.button.ts`. Does not auto-register; add the handler to `handlers[]` in your module. Use when implementing button-based UI flows such as confirmations or paginated responses.
 </Dropdown>
 
 <Dropdown title="select (alias sel)">
-  Creates a select menu interaction handler decorated with *@Select* and adds it
-  to `providers[]`. Works the same way as *button* but matches select menu
-  interactions. Use for dropdown-based input flows.
+  Creates a *@StringSelect()* component and *@StringSelectHandler()* class in `<name>.select.ts`. Does not auto-register; add the handler to `handlers[]` in your module. Use for dropdown-based input flows.
 </Dropdown>
 
 <Dropdown title="modal (alias md)">
-  Creates a modal submit handler decorated with *@Modal* and adds it to
-  `providers[]`. The generated class handles modal form submissions identified
-  by a custom ID. Use when collecting structured text input from users.
+  Creates a *@ModalComponent()* form and *@ModalHandler()* class in `<name>.modal.ts`. Does not auto-register; add the handler to `handlers[]` in your module. Use when collecting structured text input from users.
 </Dropdown>
 
 <Dropdown title="embed (alias em)">
-  Creates a reusable embed builder class as a plain injectable service in
-  `providers[]`. The generated class exposes a `build()` method that returns an
-  `EmbedBuilder`. Use to centralize embed construction and keep interaction
-  handlers thin.
+  Creates a declarative *@Embed()* class in `<name>.embed.ts`. Does not auto-register; render it through *EmbedService*. Use to centralize embed layouts and keep interaction handlers thin.
 </Dropdown>
 
 <Dropdown title="v2-component (alias v2)">
-  Creates a Discord V2 component handler for the new Components V2 interaction model. The generated class is decorated with *@V2Component* and is added to `providers[]`. Use when targeting the updated Discord component API for rich interactive messages.
+  Creates a declarative *@V2Container()* class in `<name>.component.ts` for the Discord Components V2 layout model. Does not auto-register; render it through *V2Service*. Use when targeting Discord Components V2 for rich interactive messages.
 </Dropdown>
 </DropdownGroup>
 
@@ -160,7 +147,7 @@ Writing files manually still makes sense when you are building something intenti
 
 <DropdownGroup>
   <Dropdown title="guard (alias gu)">
-    Creates an *@Guard()* class that implements *SpraxiumGuard* and adds
+    Creates a *@Guard()* class that implements *SpraxiumGuard* and adds
     it to `providers[]`. Guards run before command or interaction handlers and
     return a boolean or a resolved promise. Use for permission checks, role
     validation, or cooldown enforcement.
@@ -171,17 +158,17 @@ Writing files manually still makes sense when you are building something intenti
 
 <DropdownGroup>
 <Dropdown title="task (alias t)">
-  Creates a generic scheduled task decorated with *@Task* and adds it to `providers[]`. The generated class is suitable for wrapping any cron-style work. Requires *@spraxium/schedule* to be installed.
+  Creates a scheduled task service decorated with *@Cron()* and adds it to `providers[]`. The generated class is suitable for wrapping any cron-style work. Requires *@spraxium/schedule* to be installed.
 </Dropdown>
 
 <Dropdown title="timeout-task (alias tt)">
   Creates a one-shot task that runs after a configured delay, decorated with
-  *@TimeoutTask*, and adds it to `providers[]`. Use for deferred operations that
+  *@Timeout()*, and adds it to `providers[]`. Use for deferred operations that
   should execute once, such as reminders or scheduled announcements.
 </Dropdown>
 
 <Dropdown title="interval-task (alias it)">
-  Creates a repeating task that runs on a fixed interval, decorated with *@IntervalTask*, and adds it to `providers[]`. Use for polling, heartbeats, or any periodic background work that should repeat for the lifetime of the process.
+  Creates a repeating task that runs on a fixed interval, decorated with *@Interval()*, and adds it to `providers[]`. Use for polling, heartbeats, or any periodic background work that should repeat for the lifetime of the process.
 </Dropdown>
 </DropdownGroup>
 

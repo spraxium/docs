@@ -2,7 +2,7 @@
 name: spraxium-slash-commands
 description: "Define slash commands, options, subcommands, autocomplete and guarded handlers. Use for Discord chat-input commands and interaction replies."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.11.0"
 ---
 
 # Slash commands

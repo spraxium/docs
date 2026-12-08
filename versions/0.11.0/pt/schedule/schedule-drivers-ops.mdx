@@ -39,7 +39,7 @@ O modelo de lock é otimista. Quando um job dispara, o driver tenta adquirir um 
     <TableRow>
       <TableCell>*MemoryDriver*</TableCell>
       <TableCell>*@spraxium/schedule*</TableCell>
-O driver em memória é o padrão. Ele mantém o lock até o job terminar para que o mesmo processo não rode duas cópias ao mesmo tempo.
+      <TableCell>Mantém o lock até o job terminar</TableCell>
       <TableCell>Bots de processo único e desenvolvimento local</TableCell>
     </TableRow>
     <TableRow>
@@ -53,7 +53,7 @@ O driver em memória é o padrão. Ele mantém o lock até o job terminar para q
 
 ## Configurando drivers
 
-O _MemoryDriver_ padrão não exige nenhuma configuração. Ele sempre adquire o lock, então cada job roda sempre que dispara. Esse é o comportamento correto para bots de processo único.
+O driver em memória é o padrão. Ele mantém o lock até o job terminar para que o mesmo processo não rode duas cópias ao mesmo tempo.
 
 Em ambientes distribuídos, troque para _RedisScheduleDriver_, passando as opções de conexão do Redis e um lock TTL opcional. O driver usa `SET key token PX ttl NX` para adquirir locks de forma atômica e um script Lua para liberá-los com segurança, sem condições de corrida.
 
@@ -84,7 +84,24 @@ export default {
 
 ## Como funciona o lock no Redis
 
-Na 0.10.1, instale `ioredis` junto do `@spraxium/schedule` quando escolher o driver Redis. As réplicas que coordenam os mesmos jobs precisam usar o mesmo banco Redis e o mesmo prefixo. Cada execução recebe um token próprio, que o driver confere ao renovar ou liberar o lock. Enquanto o job roda, ele tenta renovar a cada terço do prazo. Uma queda no processo ou na rede ainda pode deixar o lock vencer. Se um job manda e-mail, cobra alguém ou muda um dado importante, prepare-o para poder rodar de novo sem repetir o efeito. Dentro de um só processo, o driver em memória mantém o lock até o handler terminar.
+Instale `ioredis` junto do `@spraxium/schedule` quando escolher o driver Redis. As réplicas que coordenam os mesmos jobs precisam usar o mesmo banco Redis e o mesmo prefixo. Cada execução recebe um token próprio, que o driver confere ao renovar ou liberar o lock. Enquanto o job roda, ele tenta renovar a cada terço do prazo. Uma queda no processo ou na rede ainda pode deixar o lock vencer. Se um job manda e-mail, cobra alguém ou muda um dado importante, prepare-o para poder rodar de novo sem repetir o efeito. Dentro de um só processo, o driver em memória mantém o lock até o handler terminar.
+
+## Ignorando locks distribuídos com `local: true`
+
+Ao usar `RedisScheduleDriver` (ou qualquer `ScheduleDriver` distribuído customizado) em vários shards ou processos, algumas tarefas ainda precisam rodar em **todas** as instâncias — por exemplo, limpar caches em memória, atualizar presença local do shard, coletar métricas por shard ou aquecer buffers locais.
+
+Todos os cinco decorators (*@Cron*, *@Interval*, *@Timeout*, *@AfterOnline* e *@RunOnce*) aceitam `local: true`:
+
+- **Sem lock entre processos:** O scheduler pula `driver.acquireLock`, `driver.renewLock` e `driver.releaseLock` para aquele job, permitindo que cada processo ou shard execute de forma independente no próprio cronograma.
+- **Proteção contra sobreposição in-process mantida:** Se uma execução anterior daquele job local ainda estiver em andamento no mesmo processo, novos disparos sobrepostos nesse processo são ignorados.
+- **Shutdown gracioso preservado:** O encerramento cancela timers futuros e aguarda handlers `local: true` em andamento finalizarem antes de concluir o shutdown.
+- **Compatibilidade em processo único:** Com `MemoryDriver`, `local: true` mantém a execução local normalmente e deixa explícita a intenção do job caso o bot passe a usar sharding ou Redis no futuro.
+
+<Callout tone="info" title="Inspecionando jobs locais em runtime">
+  `ScheduleService.get(name)` e `ScheduleService.getAll()` expõem o campo
+  `local` em cada `JobStatus`, permitindo que comandos operacionais e dashboards
+  diferenciem jobs distribuídos de jobs locais por processo.
+</Callout>
 
 ## API de ScheduleService
 

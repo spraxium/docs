@@ -140,7 +140,7 @@ import { RunOnce } from '@spraxium/schedule';
 export class EventService {
   @RunOnce(new Date('2026-12-31T23:00:00Z'), { name: 'new-year-announcement' })
   async sendNewYearMessage(): Promise<void> {
-    await this.channel.send('ðŸŽ‰ Happy New Year!');
+    await this.channel.send('🎉 Happy New Year!');
   }
 }
 ```
@@ -180,6 +180,12 @@ All five decorators share a common base options interface with additional fields
       <TableCell>Skip registration (useful for feature flags)</TableCell>
     </TableRow>
     <TableRow>
+      <TableCell>*local*</TableCell>
+      <TableCell>*boolean*</TableCell>
+      <TableCell>All</TableCell>
+      <TableCell>Run on every process or shard without acquiring distributed driver locks (defaults to *false*)</TableCell>
+    </TableRow>
+    <TableRow>
       <TableCell>*runOnInit*</TableCell>
       <TableCell>*boolean*</TableCell>
       <TableCell>*@Cron*, *@Interval*</TableCell>
@@ -199,6 +205,74 @@ All five decorators share a common base options interface with additional fields
     </TableRow>
   </TableBody>
 </Table>
+
+## Process-local jobs (`local: true`)
+
+By default (`local: false`), every scheduled job coordinates through the configured `ScheduleDriver`. When you run multiple replicas or shards with `RedisScheduleDriver`, only the process that acquires the distributed lease executes a given firing.
+
+Set `local: true` on any of the five decorators (*@Cron*, *@Interval*, *@Timeout*, *@AfterOnline*, or *@RunOnce*) when the task must run independently on **every** process or shard instead of electing one winner.
+
+<DropdownGroup>
+  <Dropdown title="When to use local: true">
+    Use `local: true` for work bound to each process's own memory or Discord
+    shard client: pruning in-memory caches, rotating per-shard presence or
+    collecting shard metrics, warming process-local state after boot or ready,
+    or triggering a one-off local refresh at a scheduled timestamp.
+  </Dropdown>
+  <Dropdown title="When to keep the default (local: false)">
+    Keep the default `local: false` for shared side effects that should not
+    duplicate across replicas, such as database cleanups, scheduled channel
+    announcements, billing checks, or external API syncs.
+  </Dropdown>
+  <Dropdown title="What changes in cross-process coordination">
+    With `local: true`, the scheduler skips `acquireLock`, `renewLock`, and
+    `releaseLock` on the configured driver so processes never block each other.
+    In-process overlap protection still prevents the same job from running twice
+    concurrently inside the same process, and graceful shutdown still waits for
+    in-flight local handlers to settle.
+  </Dropdown>
+</DropdownGroup>
+
+```typescript filename="src/modules/tasks/services/shard-maintenance.service.ts"
+import { Injectable } from '@spraxium/common';
+import {
+  AfterOnline,
+  Cron,
+  CronExpression,
+  Interval,
+  IntervalExpression,
+  RunOnce,
+  Timeout,
+} from '@spraxium/schedule';
+
+@Injectable()
+export class ShardMaintenanceService {
+  @Cron(CronExpression.EVERY_HOUR, { name: 'prune-local-cache', local: true })
+  async pruneLocalCache(): Promise<void> {
+    // Runs independently on every process/shard
+  }
+
+  @Interval(IntervalExpression.EVERY_MINUTE, { name: 'shard-metrics', local: true })
+  async recordShardMetrics(): Promise<void> {
+    // Reports this shard's local latency and guild count
+  }
+
+  @Timeout(10_000, { name: 'local-buffer-warmup', local: true })
+  async warmLocalBuffers(): Promise<void> {
+    // Runs once per process 10 seconds after boot
+  }
+
+  @AfterOnline(0, { name: 'shard-presence-init', local: true })
+  async initializeShardPresence(): Promise<void> {
+    // Runs on every shard as soon as its Discord client is ready
+  }
+
+  @RunOnce(new Date('2026-12-31T23:55:00Z'), { name: 'local-flag-refresh', local: true })
+  async refreshLocalFlags(): Promise<void> {
+    // Refreshes in-memory feature flags on every running process
+  }
+}
+```
 
 ## Enum helpers
 

@@ -2,7 +2,7 @@
 name: spraxium-listeners
 description: "Subscribe to Discord events with Spraxium listeners. Use for ready, guild/member events, or delegating event work to a provider."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.11.0"
 ---
 
 # Discord event listeners

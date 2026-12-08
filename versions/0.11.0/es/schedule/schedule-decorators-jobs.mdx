@@ -171,6 +171,12 @@ Los cinco decoradores comparten una interfaz base de opciones comunes, con campo
       <TableCell>Omite el registro (útil para feature flags)</TableCell>
     </TableRow>
     <TableRow>
+      <TableCell>*local*</TableCell>
+      <TableCell>*boolean*</TableCell>
+      <TableCell>Todos</TableCell>
+      <TableCell>Se ejecuta en cada proceso o shard sin adquirir locks distribuidos del driver (predeterminado *false*)</TableCell>
+    </TableRow>
+    <TableRow>
       <TableCell>*runOnInit*</TableCell>
       <TableCell>*boolean*</TableCell>
       <TableCell>*@Cron*, *@Interval*</TableCell>
@@ -190,6 +196,75 @@ Los cinco decoradores comparten una interfaz base de opciones comunes, con campo
     </TableRow>
   </TableBody>
 </Table>
+
+## Jobs locales por proceso (`local: true`)
+
+De forma predeterminada (`local: false`), cada job programado se coordina mediante el `ScheduleDriver` configurado. Cuando ejecutas varias réplicas o shards con `RedisScheduleDriver`, solo el proceso que adquiere el lease distribuido ejecuta cada disparo.
+
+Configura `local: true` en cualquiera de los cinco decoradores (*@Cron*, *@Interval*, *@Timeout*, *@AfterOnline* o *@RunOnce*) cuando la tarea deba ejecutarse de forma independiente en **cada** proceso o shard en lugar de elegir un único ganador.
+
+<DropdownGroup>
+  <Dropdown title="Cuándo usar local: true">
+    Usa `local: true` para tareas vinculadas a la memoria de cada proceso o al
+    cliente de Discord de ese shard: limpieza de cachés en memoria, rotación de
+    presencia o recolección de métricas por shard, calentamiento de estado local
+    después del arranque o del evento ready, o una actualización puntual en
+    memoria en una fecha concreta.
+  </Dropdown>
+  <Dropdown title="Cuándo mantener el valor predeterminado (local: false)">
+    Mantén `local: false` para efectos secundarios compartidos que no deben
+    duplicarse entre réplicas, como limpiezas en base de datos, anuncios
+    programados en canales, cobros o sincronizaciones con APIs externas.
+  </Dropdown>
+  <Dropdown title="Qué cambia en la coordinación entre procesos">
+    Con `local: true`, el scheduler omite `acquireLock`, `renewLock` y
+    `releaseLock` en el driver configurado, de modo que los procesos nunca se
+    bloquean entre sí. La protección contra solapamiento dentro del mismo
+    proceso sigue activa, y el apagado limpio sigue esperando a que terminen los
+    handlers locales en curso.
+  </Dropdown>
+</DropdownGroup>
+
+```typescript filename="src/modules/tasks/services/shard-maintenance.service.ts"
+import { Injectable } from '@spraxium/common';
+import {
+  AfterOnline,
+  Cron,
+  CronExpression,
+  Interval,
+  IntervalExpression,
+  RunOnce,
+  Timeout,
+} from '@spraxium/schedule';
+
+@Injectable()
+export class ShardMaintenanceService {
+  @Cron(CronExpression.EVERY_HOUR, { name: 'prune-local-cache', local: true })
+  async pruneLocalCache(): Promise<void> {
+    // Runs independently on every process/shard
+  }
+
+  @Interval(IntervalExpression.EVERY_MINUTE, { name: 'shard-metrics', local: true })
+  async recordShardMetrics(): Promise<void> {
+    // Reports this shard's local latency and guild count
+  }
+
+  @Timeout(10_000, { name: 'local-buffer-warmup', local: true })
+  async warmLocalBuffers(): Promise<void> {
+    // Runs once per process 10 seconds after boot
+  }
+
+  @AfterOnline(0, { name: 'shard-presence-init', local: true })
+  async initializeShardPresence(): Promise<void> {
+    // Runs on every shard as soon as its Discord client is ready
+  }
+
+  @RunOnce(new Date('2026-12-31T23:55:00Z'), { name: 'local-flag-refresh', local: true })
+  async refreshLocalFlags(): Promise<void> {
+    // Refreshes in-memory feature flags on every running process
+  }
+}
+```
 
 ## Helpers tipo enum
 

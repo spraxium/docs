@@ -1,7 +1,7 @@
 ---
 title: Generar archivos
 description: |
-  El comando spraxium generate hace scaffolding de archivos alineados con el framework desde 19 schematics.
+  El comando spraxium generate hace scaffolding de archivos alineados con el framework desde 18 schematics.
   Aprende cómo funcionan la normalización de nombres, la selección de módulo objetivo y el registro automático.
 order: 3
 category: CLI
@@ -30,7 +30,7 @@ Seguir escribiendo archivos de forma manual tiene sentido cuando estás construy
 <Steps>
   <Step title="Resolver schematic">
     El CLI lee el argumento del schematic o, si falta, muestra una lista
-    interactiva de los 19 schematics disponibles. Se aceptan aliases en
+    interactiva de los 18 schematics disponibles. Se aceptan aliases en
     cualquier lugar donde se acepte el nombre completo, así que `g sc ping`
     equivale a `g slash-command ping`.
   </Step>
@@ -54,7 +54,7 @@ Seguir escribiendo archivos de forma manual tiene sentido cuando estás construy
   <Step title="Registro automático en el módulo">
     Cuando el schematic lo soporta, el CLI inserta el import y el nombre de la
     clase en el array correcto dentro del decorator `@Module` del módulo
-    objetivo: `providers`, `listeners`, `controllers` o `imports`.
+    objetivo: `providers`, `listeners`, `commands` o `handlers`.
   </Step>
 </Steps>
 
@@ -72,7 +72,7 @@ Seguir escribiendo archivos de forma manual tiene sentido cuando estás construy
 </Dropdown>
 
 <Dropdown title="boot-service (alias bs)">
-  Crea un servicio que implementa *OnApplicationBoot* en `services/<name>.service.ts` y lo registra en `providers[]`. El método *onBoot* se ejecuta después de que el contenedor está completamente inicializado. Úsalo para tareas de inicialización que dependen de otros servicios inyectados ya listos.
+  Crea un servicio que implementa *SpraxiumOnBoot* y *SpraxiumOnShutdown* en `services/<name>.service.ts` y lo registra en `providers[]`. El método *onBoot* se ejecuta después de que el contenedor está completamente inicializado. Úsalo para tareas de inicialización que dependen de otros servicios inyectados ya listos.
 </Dropdown>
 </DropdownGroup>
 
@@ -84,7 +84,7 @@ Seguir escribiendo archivos de forma manual tiene sentido cuando estás construy
 </Dropdown>
 
 <Dropdown title="signal-listener (alias sl)">
-  Crea un listener que se suscribe a eventos del servidor Signal en `listeners/<name>.listener.ts` y lo agrega a `listeners[]`. Requiere tener instalado *@spraxium/signal* o *@spraxium/signal-client*. Úsalo cuando el bot deba reaccionar a eventos internos tipados de un bus Signal.
+  Crea un listener que se suscribe a eventos Signal en `<name>.signal.ts`, decorado con *@SignalListener* y *@OnSignal*, y lo agrega a `providers[]`. Requiere tener instalado *@spraxium/signal*. Úsalo cuando el bot deba reaccionar a eventos tipados recibidos desde un canal webhook de Signal.
 </Dropdown>
 </DropdownGroup>
 
@@ -92,11 +92,11 @@ Seguir escribiendo archivos de forma manual tiene sentido cuando estás construy
 
 <DropdownGroup>
 <Dropdown title="slash-command (alias sc)">
-  Crea una clase de definición de slash command de nivel superior en `src/modules/<module>/` decorada con *@SlashCommand*. El archivo generado declara nombre del comando, descripción y metadatos de opciones. Combínalo con el schematic *slash-handler* para manejar la interacción.
+  Crea una clase de definición de slash command decorada con *@SlashCommand* y la agrega a `commands[]`. El archivo generado declara nombre del comando, descripción y metadatos de opciones. Combínalo con el schematic *slash-handler* para manejar la interacción.
 </Dropdown>
 
 <Dropdown title="slash-handler (alias sh)">
-  Crea el handler de interacción para un slash command. La clase generada está decorada con *@SlashHandler* y expone un método *execute* que recibe el contexto de la interacción. Combínalo con un archivo *slash-command* que defina la forma del comando.
+  Crea el handler de interacción para un slash command y lo agrega a `handlers[]`. La clase generada está decorada con *@SlashCommandHandler* y expone un método *handle* que recibe el contexto de la interacción. Combínalo con un archivo *slash-command* que defina la forma del comando.
 </Dropdown>
 </DropdownGroup>
 
@@ -104,49 +104,35 @@ Seguir escribiendo archivos de forma manual tiene sentido cuando estás construy
 
 <DropdownGroup>
 <Dropdown title="prefix-command (alias pc)">
-  Crea una clase de definición de prefix command decorada con *@PrefixCommand*. Requiere *@spraxium/components* y un prefijo de comando configurado. El archivo generado define trigger del comando, aliases y expectativas de argumentos.
+  Crea una clase de definición de prefix command decorada con *@PrefixCommand* y la agrega a `commands[]`. Requiere un prefijo de comando configurado en `spraxium.config.ts`. El archivo generado define trigger del comando, aliases y expectativas de argumentos.
 </Dropdown>
 
 <Dropdown title="prefix-handler (alias ph)">
-  Crea el handler de mensajes para un prefix command decorado con *@PrefixHandler*. El método *execute* recibe el mensaje parseado y los argumentos. Combínalo con el archivo de definición *prefix-command* correspondiente.
+  Crea el handler de mensajes para un prefix command decorado con *@PrefixCommandHandler* y lo agrega a `handlers[]`. El método *handle* recibe el mensaje parseado y los argumentos. Combínalo con el archivo de definición *prefix-command* correspondiente.
 </Dropdown>
-</DropdownGroup>
-
-### HTTP
-
-<DropdownGroup>
-
 </DropdownGroup>
 
 ### Componentes
 
 <DropdownGroup>
 <Dropdown title="button (alias btn)">
-  Crea una clase handler de interacción de botón decorada con *@Button* y la agrega a `providers[]`. La clase generada hace match de interacciones por prefijo de custom ID. Úsalo al implementar flujos de UI basados en botones, como confirmaciones o respuestas paginadas.
+  Crea un componente *@Button()* y un *@ButtonHandler()* en `<name>.button.ts`. No se registra automáticamente; añade el handler a `handlers[]` en tu módulo. Úsalo al implementar flujos de UI basados en botones, como confirmaciones o respuestas paginadas.
 </Dropdown>
 
 <Dropdown title="select (alias sel)">
-  Crea un handler de interacción de menú de selección decorado con *@Select* y
-  lo agrega a `providers[]`. Funciona igual que *button* pero hace match de
-  interacciones de select menu. Úsalo para flujos de entrada basados en dropdown.
+  Crea un componente *@StringSelect()* y un *@StringSelectHandler()* en `<name>.select.ts`. No se registra automáticamente; añade el handler a `handlers[]` en tu módulo. Úsalo para flujos de entrada basados en dropdown.
 </Dropdown>
 
 <Dropdown title="modal (alias md)">
-  Crea un handler de envío de modal decorado con *@Modal* y lo agrega a
-  `providers[]`. La clase generada maneja envíos de formularios modal
-  identificados por custom ID. Úsalo cuando necesites recopilar texto
-  estructurado de usuarios.
+  Crea un formulario *@ModalComponent()* y un *@ModalHandler()* en `<name>.modal.ts`. No se registra automáticamente; añade el handler a `handlers[]` en tu módulo. Úsalo cuando necesites recopilar texto estructurado de usuarios.
 </Dropdown>
 
 <Dropdown title="embed (alias em)">
-  Crea una clase reutilizable de construcción de embeds como servicio inyectable
-  simple en `providers[]`. La clase generada expone un método `build()` que
-  devuelve un `EmbedBuilder`. Úsalo para centralizar la construcción de embeds y
-  mantener los handlers de interacción livianos.
+  Crea una clase declarativa *@Embed()* en `<name>.embed.ts`. No se registra automáticamente; renderízala mediante *EmbedService*. Úsalo para centralizar la construcción de embeds y mantener los handlers de interacción livianos.
 </Dropdown>
 
 <Dropdown title="v2-component (alias v2)">
-  Crea un handler de componentes Discord V2 para el nuevo modelo de interacción Components V2. La clase generada está decorada con *@V2Component* y se añade a `providers[]`. Úsalo cuando apuntes a la API actualizada de componentes de Discord para mensajes interactivos avanzados.
+  Crea una clase declarativa *@V2Container()* en `<name>.component.ts` para el modelo Discord Components V2. No se registra automáticamente; renderízala mediante *V2Service*. Úsalo cuando apuntes a la API Components V2 de Discord para mensajes interactivos avanzados.
 </Dropdown>
 </DropdownGroup>
 
@@ -165,18 +151,18 @@ Seguir escribiendo archivos de forma manual tiene sentido cuando estás construy
 
 <DropdownGroup>
 <Dropdown title="task (alias t)">
-  Crea una tarea programada genérica decorada con *@Task* y la agrega a `providers[]`. La clase generada es adecuada para encapsular cualquier trabajo de estilo cron. Requiere tener instalado *@spraxium/schedule*.
+  Crea un servicio de tarea programada decorado con *@Cron()* y lo agrega a `providers[]`. La clase generada es adecuada para encapsular cualquier trabajo de estilo cron. Requiere tener instalado *@spraxium/schedule*.
 </Dropdown>
 
 <Dropdown title="timeout-task (alias tt)">
   Crea una tarea de una sola ejecución que corre tras un delay configurado,
-  decorada con *@TimeoutTask*, y la agrega a `providers[]`. Úsala para
+  decorada con *@Timeout()*, y la agrega a `providers[]`. Úsala para
   operaciones diferidas que deben ejecutarse una vez, como recordatorios o
   anuncios programados.
 </Dropdown>
 
 <Dropdown title="interval-task (alias it)">
-  Crea una tarea repetitiva que corre en un intervalo fijo, decorada con *@IntervalTask*, y la agrega a `providers[]`. Úsala para polling, heartbeats o cualquier trabajo periódico en background que deba repetirse durante la vida del proceso.
+  Crea una tarea repetitiva que corre en un intervalo fijo, decorada con *@Interval()*, y la agrega a `providers[]`. Úsala para polling, heartbeats o cualquier trabajo periódico en background que deba repetirse durante la vida del proceso.
 </Dropdown>
 </DropdownGroup>
 

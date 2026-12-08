@@ -26,7 +26,9 @@ O motivo de a store existir como peça separada e intercambiável, em vez de ser
 
 _I18nStoreRegistry_ é uma classe estática que guarda a referência da store ativa. O lifecycle de i18n sempre chama _I18nStoreRegistry.get()_ durante o boot para recuperar a store, exista ou não uma implementação customizada registrada. Se nenhuma store customizada tiver sido definida, o registry cria e devolve automaticamente uma instância de _MemoryStore_. Não há erro e nenhuma configuração extra é exigida para o uso básico.
 
-O ponto mais importante desse desenho é que o registro da store é **independente do objeto de configuração do plugin**. Você chama _I18nStoreRegistry.set(yourStore)_ em qualquer momento anterior à execução do lifecycle de i18n. Pode ser no bootstrap principal, em um hook customizado de lifecycle ou em qualquer outro ponto da sequência de startup. O registry mantém essa referência até o bot desligar ou até _reset()_ ser chamado.
+O ponto mais importante desse desenho é que o registro da store é **independente do objeto de configuração do plugin**. Você pode chamar _I18nStoreRegistry.set(yourStore)_ antes de `app.listen()` ou dentro de um hook `SpraxiumOnBoot.onBoot()` de qualquer módulo — mesmo com `@spraxium/i18n` inicializando antes dos módulos da aplicação, o `I18nLifecycle` ativo revincula o `I18nService` automaticamente e executa `store.init()` uma vez antes do primeiro acesso (passe `{ initialized: true }` se você já tiver chamado `await store.init()`).
+
+Ao trocar de store, as novas operações usam a nova instância assim que ela estiver pronta. O plugin chama o hook opcional `close()` da store anterior depois que as leituras e gravações pendentes terminam. No desligamento, o plugin limpa o registro e aguarda o fechamento das stores que foram inicializadas.
 
 ## Registrando uma store customizada
 
@@ -104,8 +106,7 @@ export class DrizzleLocaleStore implements I18nStore {
       .onConflictDoUpdate({ target: guildLocalePreferences.guildId, set: { locale } });
   }
 }
-
-````
+```
   </Tab>
   <Tab label="Prisma ORM" language="typescript">
 ```typescript filename="stores/prisma-locale.store.ts"
@@ -146,7 +147,7 @@ export class PrismaLocaleStore implements I18nStore {
     });
   }
 }
-````
+```
 
   </Tab>
   <Tab label="TypeORM" language="typescript">
@@ -201,8 +202,7 @@ export class TypeORMLocaleStore implements I18nStore {
     await this.guilds.upsert({ guildId, locale }, ['guildId']);
   }
 }
-
-````
+```
   </Tab>
 </CodeTabs>
 
@@ -240,6 +240,21 @@ export class TypeORMLocaleStore implements I18nStore {
       <TableCell>Quando uma pessoa admin executa um comando de troca de locale</TableCell>
       <TableCell>Persiste a preferência da guild. Deve sobrescrever o valor anterior.</TableCell>
     </TableRow>
+    <TableRow>
+      <TableCell>*deleteUser?(userId)*</TableCell>
+      <TableCell>Opcional; chamado por `clearUserLocale(userId)`</TableCell>
+      <TableCell>Remove a preferência de locale salva para o usuário.</TableCell>
+    </TableRow>
+    <TableRow>
+      <TableCell>*deleteGuild?(guildId)*</TableCell>
+      <TableCell>Opcional; chamado por `clearGuildLocale(guildId)`</TableCell>
+      <TableCell>Remove a preferência de locale salva para a guild.</TableCell>
+    </TableRow>
+    <TableRow>
+      <TableCell>*close?()*</TableCell>
+      <TableCell>Opcional; chamado no shutdown por `I18nLifecycle.onShutdown()`</TableCell>
+      <TableCell>Libera conexões ou limpa recursos da store.</TableCell>
+    </TableRow>
   </TableBody>
 </Table>
 
@@ -276,7 +291,7 @@ export class LocaleHandler {
     await interaction.reply({ content: confirmation, flags: 'Ephemeral' });
   }
 }
-````
+```
 
 _I18nService.setUserLocale()_ delega diretamente para _store.setUser()_. A próxima chamada de _tUser()_ desse mesmo usuário já será resolvida no novo locale. Não existe cache para invalidar porque a cadeia de prioridade sempre consulta a store a cada chamada.
 
@@ -296,8 +311,7 @@ beforeEach(() => {
 afterEach(() => {
   I18nStoreRegistry.reset();
 });
-
-````
+```
   </Tab>
   <Tab label="Jest" language="typescript">
 ```typescript filename="test/i18n.test.ts"
@@ -310,7 +324,7 @@ beforeEach(() => {
 afterEach(() => {
   I18nStoreRegistry.reset();
 });
-````
+```
 
   </Tab>
   <Tab label="Spy test" language="typescript">
@@ -342,4 +356,3 @@ afterEach(() => {
 ## Próxima página
 
 Continue em [Pluralização](/guide/i18n-pluralization).
-```

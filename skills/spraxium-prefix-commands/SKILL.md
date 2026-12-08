@@ -2,7 +2,7 @@
 name: spraxium-prefix-commands
 description: "Configure message prefixes, arguments, aliases and subcommands, and verify Discord intents. Use for commands such as !help or !roll."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.11.0"
 ---
 
 # Prefix commands

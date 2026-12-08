@@ -30,7 +30,7 @@ El modelo de locking es optimista. Cuando un job se dispara, el driver intenta a
     <TableRow>
       <TableCell>*MemoryDriver*</TableCell>
       <TableCell>*@spraxium/schedule*</TableCell>
-El driver en memoria es el predeterminado. Mantiene el bloqueo hasta que termina el job para evitar que dos ejecuciones coincidan en el mismo proceso.
+      <TableCell>Mantiene el lock hasta que termina el job</TableCell>
       <TableCell>Bots de proceso único, desarrollo local</TableCell>
     </TableRow>
     <TableRow>
@@ -44,7 +44,7 @@ El driver en memoria es el predeterminado. Mantiene el bloqueo hasta que termina
 
 ## Configurar drivers
 
-El _MemoryDriver_ por defecto no requiere configuración. Siempre adquiere el lock, así que cada job se ejecuta cada vez que se dispara. Este es el comportamiento correcto para bots de proceso único.
+El driver en memoria es el predeterminado. Mantiene el bloqueo hasta que termina el job para evitar que dos ejecuciones coincidan en el mismo proceso.
 
 Para entornos distribuidos, cambia a _RedisScheduleDriver_ pasando opciones de conexión de Redis y, opcionalmente, un lock TTL. El driver usa `SET key token PX ttl NX` para adquirir locks de forma atómica y un script Lua para liberarlos de forma segura sin condiciones de carrera.
 
@@ -75,7 +75,24 @@ export default {
 
 ## Cómo funciona el bloqueo de Redis
 
-En la 0.10.1, instala `ioredis` junto a `@spraxium/schedule` si eliges el driver de Redis. Las réplicas que coordinan los mismos jobs deben usar la misma base de Redis y el mismo prefijo. Cada ejecución recibe un token propio que el driver comprueba cuando renueva o libera el bloqueo. Mientras el job siga activo, intenta renovar cada tercio del plazo. Un fallo del proceso o de la red puede dejar que expire. Procura que los trabajos que envían correos, cobran o modifican datos importantes se puedan repetir sin duplicar sus efectos. El driver en memoria mantiene el bloqueo hasta que el handler termina en el mismo proceso.
+Instala `ioredis` junto a `@spraxium/schedule` si eliges el driver de Redis. Las réplicas que coordinan los mismos jobs deben usar la misma base de Redis y el mismo prefijo. Cada ejecución recibe un token propio que el driver comprueba cuando renueva o libera el bloqueo. Mientras el job siga activo, intenta renovar cada tercio del plazo. Un fallo del proceso o de la red puede dejar que expire. Procura que los trabajos que envían correos, cobran o modifican datos importantes se puedan repetir sin duplicar sus efectos. El driver en memoria mantiene el bloqueo hasta que el handler termina en el mismo proceso.
+
+## Omitiendo bloqueos distribuidos con `local: true`
+
+Al ejecutar `RedisScheduleDriver` (o cualquier `ScheduleDriver` distribuido personalizado) en múltiples shards o procesos, algunas tareas siguen necesitando ejecutarse en **todas** las instancias: por ejemplo, limpiar cachés en memoria, actualizar la presencia local del shard, registrar métricas por shard o preparar buffers locales.
+
+Los cinco decoradores (*@Cron*, *@Interval*, *@Timeout*, *@AfterOnline* y *@RunOnce*) aceptan `local: true`:
+
+- **Sin bloqueo entre procesos:** El scheduler omite `driver.acquireLock`, `driver.renewLock` y `driver.releaseLock` para ese job, de modo que cada proceso o shard lo ejecuta de forma independiente según su propio calendario.
+- **Se mantiene la protección contra solapamiento en el mismo proceso:** Si una ejecución previa de ese job local sigue activa en el mismo proceso, los disparos superpuestos en ese proceso se omiten.
+- **El apagado limpio sigue drenando ejecuciones activas:** El cierre cancela los timers futuros y espera a que los handlers `local: true` en curso terminen antes de completar el shutdown.
+- **Compatibilidad en proceso único:** Con `MemoryDriver`, `local: true` funciona igual que una ejecución local y documenta claramente la intención del job si el bot adopta sharding o Redis más adelante.
+
+<Callout tone="info" title="Inspección de jobs locales en tiempo de ejecución">
+  `ScheduleService.get(name)` y `ScheduleService.getAll()` exponen el campo
+  `local` en cada entrada `JobStatus` para que comandos administrativos y
+  dashboards distingan jobs distribuidos de jobs locales por proceso.
+</Callout>
 
 ## API de ScheduleService
 

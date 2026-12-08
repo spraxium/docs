@@ -147,12 +147,13 @@ The _GuardExecutor_ evaluates guards in a strict order: global guards first, the
 
 ## Writing a custom guard
 
-A guard class is decorated with _@Injectable()_ (implicit through the DI system) and implements a _canActivate_ method. The execution context provides _getInteraction()_ for the raw Discord interaction and _getCommandName()_ for the matched command name. From the interaction, you can access the user, guild, channel, member, and any other Discord data needed for the authorization decision.
+A guard class is decorated with _@Guard()_ and implements a _canActivate_ method. Guards are instantiated with a zero-argument constructor (no constructor DI); use _@GuardOption_ for configuration and _ExecutionContext_ for request data. The execution context provides _getInteraction()_ for the raw Discord interaction and _getCommandName()_ for the matched command name. From the interaction, you can access the user, guild, channel, member, and any other Discord data needed for the authorization decision.
 
 ```typescript filename="guards/moderator.guard.ts"
-import type { ExecutionContext, SpraxiumGuard } from '@spraxium/common';
+import { Guard, type ExecutionContext, type SpraxiumGuard } from '@spraxium/common';
 import type { ChatInputCommandInteraction } from 'discord.js';
 
+@Guard()
 export class ModeratorGuard implements SpraxiumGuard {
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
     const interaction = ctx.getInteraction() as ChatInputCommandInteraction;
@@ -218,12 +219,14 @@ Some guards accept configuration options that change their behavior per handler.
 
 ```typescript filename="guards/cooldown.guard.ts"
 import {
+  Guard,
   GuardOption,
   type ExecutionContext,
   type SpraxiumGuard,
 } from '@spraxium/common';
 import type { ChatInputCommandInteraction } from 'discord.js';
 
+@Guard()
 export class CooldownGuard implements SpraxiumGuard {
   @GuardOption({ default: 5000, required: false })
   duration!: number;
@@ -261,7 +264,7 @@ import { defineConfig } from '@spraxium/core';
 export default defineConfig({
   exceptions: {
     logUnhandled: true,
-    layouts: [],
+    layouts: {},
   },
 });
 ```

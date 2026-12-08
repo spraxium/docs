@@ -142,7 +142,13 @@ La configuración de _@ContextMenuCommand_ acepta varios campos opcionales adem�
       <TableCell>*guild*</TableCell>
       <TableCell>*string*</TableCell>
       <TableCell>No</TableCell>
-      <TableCell>Registra como comando de guild en vez de global. Propaga de inmediato, sin cola de aprobación de Discord. Útil para pruebas.</TableCell>
+      <TableCell>Snowflake válido de 64 bits en formato string que fija el comando a una sola guild, anulando *slash.guilds*. Mutuamente excluyente con *scope*.</TableCell>
+    </TableRow>
+    <TableRow>
+      <TableCell>*scope*</TableCell>
+      <TableCell>*'global'*</TableCell>
+      <TableCell>No</TableCell>
+      <TableCell>Fuerza el registro global incluso cuando *slash.guilds* está configurado. Mutuamente excluyente con *guild*.</TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*defaultMemberPermissions*</TableCell>
@@ -154,7 +160,7 @@ La configuración de _@ContextMenuCommand_ acepta varios campos opcionales adem�
       <TableCell>*dmPermission*</TableCell>
       <TableCell>*boolean*</TableCell>
       <TableCell>No</TableCell>
-      <TableCell>Define si el comando estará disponible en DM. El predeterminado es *true*.</TableCell>
+      <TableCell>Define si el comando estará disponible en DM. El predeterminado es *true* y solo aplica cuando el destino efectivo de publicación es global.</TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*nsfw*</TableCell>
@@ -164,6 +170,176 @@ La configuración de _@ContextMenuCommand_ acepta varios campos opcionales adem�
     </TableRow>
   </TableBody>
 </Table>
+
+## Alcance de publicación, guilds de prueba y filtros
+
+Los comandos de menú contextual comparten el mismo plan de publicación que los slash commands (`slash` en `spraxium.config.ts`). En lugar de editar cada decorator al cambiar entre un servidor de pruebas y producción, Spraxium resuelve el destino de cada comando siguiendo un orden claro de precedencia antes de enviar cualquier solicitud REST a Discord.
+
+<DropdownGroup>
+  <Dropdown title="Valor predeterminado global (cuando se omite slash.guilds)">
+    Si no se define `slash.guilds` ni `guild` en el decorator, el comando de
+    menú contextual se registra de forma global. Los comandos globales respetan
+    *dmPermission* y se aplican en todos los servidores donde está instalado el
+    bot, aunque Discord puede tardar hasta una hora en propagar los cambios.
+  </Dropdown>
+  <Dropdown title="Herencia de slash.guilds desde spraxium.config.ts">
+    Cuando `slash.guilds` está configurado (como un único ID string, una lista
+    separada por comas o un array de IDs y objetos con filtros por guild), todo
+    `@ContextMenuCommand` sin `guild` ni `scope` se publica en esas guilds en
+    lugar de hacerlo globalmente. Spraxium no envía un `PUT` global cuando
+    ningún comando apunta al alcance global. Cada ID debe ser un string
+    snowflake de 64 bits válido (máximo `18446744073709551615`).
+  </Dropdown>
+  <Dropdown title="Guild explícita en el decorator @ContextMenuCommand">
+    Establecer `guild` en el decorator fija el menú a esa única guild, incluso
+    cuando `slash.guilds` apunta a otros servidores. Si un filtro elimina más
+    tarde todos los comandos elegibles de esa guild declarada, Spraxium conserva
+    el destino en el plan y envía la lista completa de comandos restantes (o un
+    payload vacío `[]`) para limpiar el registro anterior en Discord sin afectar
+    a otros alcances.
+  </Dropdown>
+  <Dropdown title="Alcance explícito scope: 'global'">
+    Establecer `scope: 'global'` fuerza el registro global del comando aunque
+    `slash.guilds` esté activo. Úsalo cuando pruebas la mayoría de los comandos
+    en una guild de pruebas pero necesitas mantener ciertos menús globales.
+  </Dropdown>
+  <Dropdown title="Por qué guild y scope son mutuamente excluyentes">
+    `guild` vincula el comando a un único servidor de Discord, mientras que
+    `scope: 'global'` lo vincula al registro global de la aplicación. Declarar
+    ambos en el mismo `@ContextMenuCommand` es contradictorio, por lo que
+    Spraxium rechaza la configuración antes de realizar cualquier llamada REST.
+  </Dropdown>
+</DropdownGroup>
+
+<CodeTabs>
+  <Tab label="Alcances en el decorator" language="typescript">
+```typescript filename="src/modules/moderation/commands/context-menus.command.ts"
+import { ContextMenuCommand } from '@spraxium/common';
+
+// Inherits slash.guilds when configured; otherwise publishes globally
+@ContextMenuCommand({ name: 'Inspect User', type: 'user' })
+export class InspectUserCommand {}
+
+// Pinned to a single staff guild regardless of slash.guilds
+@ContextMenuCommand({
+  name: 'Staff Audit',
+  type: 'message',
+  guild: '123456789012345678',
+})
+export class StaffAuditCommand {}
+
+// Stays global even when slash.guilds is active in development
+@ContextMenuCommand({
+  name: 'Quote Message',
+  type: 'message',
+  scope: 'global',
+  dmPermission: true,
+})
+export class QuoteMessageCommand {}
+```
+  </Tab>
+  <Tab label="Filtros en spraxium.config.ts" language="typescript">
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+import { PingCommand } from './src/modules/general/commands/ping.command';
+import { InspectUserCommand } from './src/modules/moderation/commands/inspect-user.command';
+import { StaffAuditCommand } from './src/modules/moderation/commands/staff-audit.command';
+
+export default defineConfig((env) => ({
+  slash: env.isDev
+    ? {
+        guilds: [
+          '123456789012345678',
+          {
+            id: '223456789012345678',
+            include: [PingCommand, InspectUserCommand],
+          },
+        ],
+        include: ['src/modules/moderation', PingCommand],
+        exclude: [StaffAuditCommand],
+      }
+    : undefined,
+}));
+```
+  </Tab>
+</CodeTabs>
+
+Tanto *include* como *exclude* aceptan una mezcla de clases `@SlashCommand`, clases `@ContextMenuCommand` y rutas de carpeta relativas a la raíz del proyecto. Un *include* por guild sobrescribe el `slash.include` compartido para esa guild, mientras que `slash.exclude` compartido y el *exclude* de la guild se aplican juntos. Los selectores de carpeta resuelven el archivo de origen donde se declaró la clase, por lo que las compilaciones deben emitir source maps al filtrar por carpeta.
+
+<Callout tone="warning" title="Los IDs de guild inválidos fallan antes de cualquier llamada REST">
+  Cada ID de guild declarado en `slash.guilds` o en el campo `guild` del
+  decorator se valida como un string snowflake de 64 bits sin signo (máximo
+  `18446744073709551615`) durante el arranque. Los valores que no sean string,
+  los IDs malformados o los valores por encima del límite de 64 bits lanzan un
+  error de configuración antes de que Spraxium envíe cualquier payload a
+  Discord.
+</Callout>
+
+### Migración de menús globales a publicación por guild
+
+Cuando un bot ya registraba comandos de menú contextual de forma global y cambias `spraxium.config.ts` para publicar mediante `slash.guilds`, Discord conserva los registros globales anteriores hasta que se eliminen explícitamente. Spraxium omite el `PUT` global cuando ningún comando apunta al alcance global precisamente para no borrar otros comandos globales por accidente.
+
+<Callout tone="warning" title="No envíes un PUT global vacío si otros comandos globales deben mantenerse">
+  Enviar `PUT /applications/{id}/commands` con un array vacío `[]` elimina
+  todos los comandos globales del bot, incluidos los slash commands globales.
+  Al migrar solo menús específicos a guilds, consulta la lista global y elimina
+  únicamente las entradas obsoletas por su ID de comando.
+</Callout>
+
+<Steps>
+  <Step title="Mueve tus menús contextuales al alcance de guild">
+    Configura `slash.guilds` en `spraxium.config.ts` (o define `guild` en las
+    clases `@ContextMenuCommand` objetivo) y reinicia el bot para registrar los
+    menús directamente en las guilds correspondientes.
+  </Step>
+  <Step title="Elimina solo los registros globales obsoletos de los menús migrados">
+    Ejecuta un script puntual que obtenga los comandos globales actuales,
+    seleccione únicamente los menús migrados por *name* y *type* exactos
+    (`ApplicationCommandType.User` o `ApplicationCommandType.Message`) y borre
+    solo esos IDs, conservando intactos los demás comandos globales.
+
+```typescript filename="scripts/cleanup-global-menus.ts"
+import {
+  ApplicationCommandType,
+  REST,
+  Routes,
+  type APIApplicationCommand,
+} from 'discord.js';
+
+const clientId = process.env.DISCORD_CLIENT_ID!;
+const token = process.env.DISCORD_TOKEN!;
+
+const obsoleteMenus: ReadonlyArray<{
+  name: string;
+  type: ApplicationCommandType.User | ApplicationCommandType.Message;
+}> = [
+  { name: 'Inspect User', type: ApplicationCommandType.User },
+  { name: 'Staff Audit', type: ApplicationCommandType.Message },
+];
+
+const rest = new REST({ version: '10' }).setToken(token);
+const globalCommands = (await rest.get(
+  Routes.applicationCommands(clientId),
+)) as Array<APIApplicationCommand>;
+
+for (const command of globalCommands) {
+  const shouldDelete = obsoleteMenus.some(
+    (target) => target.name === command.name && target.type === command.type,
+  );
+  if (!shouldDelete) continue;
+
+  await rest.delete(Routes.applicationCommand(clientId, command.id));
+  console.log(`Deleted obsolete global menu "${command.name}" (${command.id})`);
+}
+```
+  </Step>
+  <Step title="Verifica en Discord los comandos que siguen activos">
+    Confirma que los menús migrados ahora aparecen solo en las guilds objetivo,
+    que desaparecieron los registros globales duplicados y que tus demás slash
+    commands globales y menús con `scope: 'global'` siguen funcionando con
+    normalidad.
+  </Step>
+</Steps>
 
 ## Guards y permisos
 
@@ -220,9 +396,9 @@ Comandos de menú contextual y slash commands pueden coexistir en el mismo módu
 
 Esta suele ser la estructura más limpia para módulos de moderación o perfil. Un slash command puede cubrir el flujo explícito, con muchas opciones, mientras un comando de menú contextual ofrece el camino rápido por clic derecho en el mismo dominio.
 
-## Comportamiento de runtime en 0.2.0 y uso avanzado
+## Comportamiento de runtime y uso avanzado
 
-En 0.2.0, handlers de menú contextual comparten el mismo modelo de ejecución de handlers de slash command, incluyendo pipeline de guard, flujo de excepciones y control de defer. En la práctica, puedes aplicar las mismas reglas operativas para ambos tipos de comando sin crear infraestructura paralela.
+Los handlers de menú contextual comparten el mismo modelo de ejecución de handlers de slash command, incluyendo pipeline de guard, flujo de excepciones y control de defer. En la práctica, puedes aplicar las mismas reglas operativas para ambos tipos de comando sin crear infraestructura paralela.
 
 ### Estrategias de defer en handlers de menú contextual
 
@@ -308,4 +484,4 @@ Para patrones ejecutables y actualizados:
 
 ## Siguiente página
 
-Continúa con [Visión general de guards](/guards-overview).
+Continúa con [Visión general de guards](/guide/guards-overview).

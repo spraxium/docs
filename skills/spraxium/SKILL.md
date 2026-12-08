@@ -2,14 +2,16 @@
 name: spraxium
 description: "Start, understand, or change a Spraxium Discord bot. Use this skill to select the right example, find specialized skills, and verify work against the installed version."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.11.0"
 ---
 
 # Work with Spraxium
 
 ## Start by identifying the bot and its version
 
-Open the user's package manifest, lockfile, `spraxium.config.ts`, `src/main.ts` and root module. Note the installed Spraxium packages, the Node and package-manager settings, and whether this is a bot or an external backend. Match documentation to that version. The unversioned guides on spraxium.com show the latest stable docs. This skill targets 0.10.0. For the 0.9.0 snapshot start at `https://spraxium.com/en/guide/v/0.9.0/getting-started`. Keep features and names already present when editing a bot.
+Check the package manifest, lockfile, `spraxium.config.ts`, `src/main.ts` and root module. Use those files to identify the installed Spraxium packages, the Node.js version, the package manager, and whether the project is a bot or a backend. Keep the project's existing names and structure when making changes.
+
+This skill covers Spraxium 0.11.0. For older releases, open the matching version in the [documentation archive](https://github.com/spraxium/docs/tree/main/versions).
 
 ## Route the task to a skill before editing
 

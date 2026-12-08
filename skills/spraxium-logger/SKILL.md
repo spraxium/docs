@@ -2,7 +2,7 @@
 name: spraxium-logger
 description: "Use @spraxium/logger to record bot events and configure levels, masking, console output, and extra transports."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.11.0"
 ---
 
 # Logging and transports
