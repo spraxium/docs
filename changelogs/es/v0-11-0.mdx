@@ -11,9 +11,9 @@ tags:
 published: true
 ---
 
-Spraxium 0.11.0 incluye cambios importantes en el sistema y el funcionamiento de los plugins. Las integraciones se declaran por nombre de paquete en `plugins` dentro de `spraxium.config.ts`. Al iniciar el bot, Core carga el módulo de cada plugin, aplica los valores predeterminados y valida las opciones que proporcionaste.
+Spraxium 0.11.0 cambia la forma de registrar y configurar los plugins. Si mantienes un bot con varias integraciones, ahora puedes abrir `spraxium.config.ts` y ver cuáles usa el proyecto. Cada clave de `plugins` lleva el nombre de un paquete instalado y, a su lado, están las opciones de ese paquete.
 
-En un bot con botones y tareas programadas, puedes activar Components con sus valores predeterminados y usar la zona horaria de São Paulo para las tareas de Schedule que no definen una propia.
+En un bot con botones y tareas programadas, `{}` activa Components con los valores predeterminados. En el mismo archivo se puede elegir la zona horaria de São Paulo para los jobs cron que siguen la zona de Schedule. Así, quien tenga que cambiar un horario ya sabe dónde buscar, aunque todavía no conozca el servicio que ejecuta la tarea.
 
 ~~~typescript filename="spraxium.config.ts"
 import { defineConfig } from '@spraxium/core';
@@ -29,13 +29,13 @@ export default defineConfig({
 });
 ~~~
 
-Para actualizar un bot de la 0.10, mueve las opciones de los helpers a la clave de cada paquete. Core carga el módulo de cada plugin desde esa configuración, así que quita los imports que solo servían para activarlos. Puedes mantener las opciones en archivos separados por paquete. [Guía de migración](/es/guide/config-plugins).
+Para actualizar un bot desde la 0.10, empieza por los helpers con los que activabas los plugins. Mueve cada objeto de opciones a la clave del paquete y quita los imports de módulos que solo servían para registrarlo. Los comandos, handlers y servicios del bot pueden seguir usando esas integraciones desde sus propios módulos. Si un plugin tiene muchas opciones, guárdalas en otro archivo e importa el objeto desde la configuración principal. [Guía de migración](/es/guide/config-plugins).
 
-Los plugins de la comunidad siguen el mismo proceso. El autor proporciona un módulo, un esquema de opciones y un manifiesto. La CLI encuentra los plugins por sus manifiestos y usa las declaraciones de los paquetes para ofrecer los tipos en el editor. Ejecuta `spraxium plugin sync` para actualizarlos. Si dos plugins declaran el mismo ID, el logger identifica a ambos y el arranque se detiene antes de conectar con Discord. [Crea un plugin](/es/guide/config-creating-plugins).
+Los plugins de la comunidad se configuran igual. Después de instalar uno, ejecuta `spraxium plugin sync` si quieres que el editor reconozca las opciones que publicó el autor del paquete. El bot revisa la configuración antes de conectarse a Discord. Si dos plugins declaran el mismo ID, el logger indica cuáles son los paquetes implicados. [Cómo crear un plugin](/es/guide/config-creating-plugins).
 
 ## Comandos slash por servidor
 
-También puedes definir una vez por proyecto el destino predeterminado de los comandos slash. Usa `SLASH_GUILD_IDS` en `.env` para indicar un ID o una lista separada por comas. Si la variable no está definida, la publicación es global por defecto. Un valor vacío produce un error de configuración.
+Un servidor de pruebas te da un lugar donde probar un comando slash antes de que lo vean todos los usuarios del bot. Con `slash.guilds` puedes elegir ese servidor una vez para el proyecto y ahorrarte repetir su ID en los decoradores de cada comando. El ejemplo lee `SLASH_GUILD_IDS` del entorno del bot. Si el proyecto carga un archivo `.env`, puedes añadir allí un ID o varios separados por comas.
 
 ~~~typescript filename="spraxium.config.ts"
 import { defineConfig } from '@spraxium/core';
@@ -47,18 +47,20 @@ export default defineConfig({
 });
 ~~~
 
-Si tienes un servidor de pruebas, elige qué comandos llegan allí por carpeta o clase. Añade las reglas de inclusión y exclusión junto al ID del servidor. [Ejemplos de publicación por servidor](/es/guide/slash-commands-publishing).
+Deja la variable sin definir cuando quieras publicar globalmente por defecto. Un valor vacío da un error de configuración y te permite detectar que falta el ID del servidor de pruebas. Si trabajas con varios servidores y uno debe recibir solo los comandos de cierta carpeta, añade los filtros `include` o `exclude` junto a su ID. También puedes usar la clase de un comando en esos filtros si solo tienes una o dos excepciones. [Ejemplos de publicación por servidor](/es/guide/slash-commands-publishing).
 
 ## Nuevas opciones de I18n, Webhook y Signal Client
 
-En I18n, puedes configurar `pt-BR` como alternativa cuando falte una traducción en `pt-PT`, antes de usar el idioma predeterminado. Webhook te permite elegir qué menciones acepta un destino y ajustar esa regla para un envío concreto. Signal Client puede limitar cuánto espera cada intento de envío a Discord. [I18n](/es/guide/i18n-overview) · [Webhook](/es/guide/webhook-overview) · [Signal Client](/es/guide/signal-client-basics).
+Si el bot admite `pt-PT` y `pt-BR`, es posible que termines de revisar las traducciones de una variante antes que las de la otra. Con `fallbackLocales`, puedes hacer que una clave ausente en `pt-PT` se busque primero en `pt-BR` y luego en el idioma predeterminado del proyecto. [Idiomas alternativos](/es/guide/i18n-overview).
+
+Webhook permite elegir qué menciones acepta cada destino y ajustar esa regla para un mensaje concreto. Esto sirve cuando reenvías texto de un usuario y quieres controlar a quién puede notificar Discord. Signal Client incorpora `requestTimeoutMs` para limitar la espera de cada intento de envío a Discord, de modo que el servicio que envía el evento pueda actuar si una petición tarda demasiado. [Menciones en Webhook](/es/guide/webhook-overview) · [Tiempo de espera en Signal Client](/es/guide/signal-client-basics).
 
 ## Nuevas plantillas de la CLI
 
-La plantilla `moderation-bot` incluye `/mod timeout` y `/mod untimeout`. La plantilla `welcome-bot` saluda a las personas cuando se unen al servidor. Las dos aparecen en el selector de proyectos de la CLI.
+Si estás preparando un bot para el equipo de moderación, `moderation-bot` ya trae `/mod timeout` y `/mod untimeout`. Puedes configurar los permisos y probar ambas acciones antes de añadir tus propios comandos. Si lo primero que quieres hacer es recibir a los nuevos miembros, elige `welcome-bot`. Publica una bienvenida cuando alguien entra y permite elegir el canal de destino. Las dos plantillas aparecen al crear un proyecto desde la CLI.
 
 ~~~bash filename="terminal"
 spraxium new mi-bot
 ~~~
 
-La plantilla HTTP sale del selector y el paquete obsoleto sale del flujo de actualización del framework. [Plantillas de la CLI](/es/guide/cli-new) · [Migración a RPC](/es/guide/rpc-http-migration).
+La plantilla de `@spraxium/http` salió del selector cuando el paquete dejó de recibir actualizaciones junto con el framework. Si ya tienes un bot con esa integración, la guía de migración muestra cómo mantener tus rutas en el backend y llamar al bot mediante RPC. [Plantillas de la CLI](/es/guide/cli-new) · [Migración a RPC](/es/guide/rpc-http-migration).

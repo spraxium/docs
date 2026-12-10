@@ -1,23 +1,23 @@
 ---
 title: "Criando um plugin"
-description: "Declare a entrada do pacote, escreva um schema e injete as opções dentro da aplicação."
+description: "Crie um plugin com opções tipadas, empacote o projeto e experimente em um bot com Spraxium 0.11."
 order: 4
 category: "Configuration"
 ---
 
-Um plugin do Spraxium é um pacote npm que leva um módulo e sua configuração para o bot. Use um plugin quando a mesma funcionalidade precisa rodar em vários bots e cada projeto deve conseguir ativá-la pelo nome do pacote. O código específico de um bot pode ficar nos módulos dele.
+Se você mantém dois bots e quer que os dois escrevam uma mensagem quando ficarem prontos, dá para compartilhar o mesmo código e deixar cada bot escolher o texto. É esse o tipo de situação em que um plugin ajuda. A funcionalidade fica em um pacote que você pode liberar e testar por conta própria, e cada projeto decide se quer ativá-la. Se o código só faz sentido para um bot, um módulo do próprio projeto já dá um lugar para cuidar dele junto das outras funcionalidades.
 
-Neste guia você vai criar o `@acme/ready-message`, que escreve uma mensagem no logger assim que o bot fica pronto. O exemplo vai do primeiro arquivo até a instalação do pacote em um bot com Spraxium 0.11.
+Vamos criar o `@acme/ready-message` em um diretório próprio, empacotar e instalar em um bot com Spraxium 0.11. Quando adaptar o exemplo para o seu projeto, use um nome de pacote que você controla.
 
 ## Como o registro funciona
 
-O bot coloca o nome do pacote instalado em `plugins` no `spraxium.config.ts`. O Core carrega o export padrão de `spraxium-plugin`, combina as opções do bot com os valores padrão e valida o resultado contra o schema. Uma opção inválida ou um ID duplicado interrompe a inicialização e aparece no logger do Spraxium.
+Quem vai usar o plugin instala o pacote e põe o nome dele em `plugins`, no `spraxium.config.ts`. Essa entrada é a forma de escolher a integração e passar os valores que ela precisa para rodar naquele bot.
 
-O Core registra as opções validadas no token de configuração e carrega o módulo. Os providers usam a mesma injeção de dependências e os mesmos hooks de ciclo de vida dos módulos do bot. Cada pacote mantém o próprio schema. A CLI usa o manifesto JSON para encontrar o plugin e a declaração TypeScript para obter o tipo das opções.
+Do lado de quem cria o plugin, você fornece o módulo que faz o trabalho e um schema que descreve as opções válidas. O pacote também entrega o tipo TypeScript para o editor ajudar a preencher a configuração e um manifesto para a CLI encontrar o plugin. No serviço, você usa a injeção de dependências e os hooks que já usa num bot comum. [Registro de um plugin instalado](/guide/config-plugins).
 
 ## Declare as opções
 
-Crie `src/ready-message.options.ts`. `message` é a linha que vai aparecer no logger e precisa ter pelo menos um caractere. `enabled` controla se o plugin escreve essa linha. O descritor vai usar `true` como padrão.
+Comece pelo que cada bot precisa escolher. No exemplo, `message` é o texto que vai aparecer no logger e `enabled` permite desligar a mensagem. Coloque as definições em `src/ready-message.options.ts` para o serviço e o arquivo de registro do plugin trabalharem com as mesmas opções.
 
 ~~~typescript filename="src/ready-message.options.ts"
 import { type PluginSchema, PluginSchemaType } from '@spraxium/core';
@@ -50,11 +50,13 @@ export const readyMessageSchema: PluginSchema = {
 };
 ~~~
 
-A interface descreve as opções no TypeScript. O schema valida os valores que chegam do bot durante a inicialização. `required` verifica se os campos estão presentes depois de aplicar os defaults, e `additionalProperties: false` ajuda a encontrar um nome de opção digitado errado.
+A interface `ReadyMessageOptions` ajuda o editor a sugerir os campos e a conferir o tipo de cada valor. O schema verifica o valor de verdade na inicialização, o que faz diferença quando a configuração vem, por exemplo, de uma variável de ambiente. `required` exige `message` depois que os padrões são aplicados, e `minLength: 1` rejeita uma string vazia. Com `additionalProperties: false`, um nome digitado errado, como `mesage`, também aparece como erro.
+
+`READY_MESSAGE_OPTIONS` é a referência que o serviço vai usar para pedir a configuração do plugin. Se depois outro serviço precisar dos mesmos valores, ele pode pedir pelo mesmo símbolo.
 
 ## Leia as opções em um serviço
 
-Crie `src/ready-message.service.ts`. O serviço injeta o token de configuração e escreve a mensagem no hook `onReady`, quando o cliente do Discord está pronto.
+Crie `src/ready-message.service.ts` com o código que escreve a mensagem. Como ela só faz sentido quando o cliente do Discord fica pronto, o exemplo usa o hook `onReady()`. O serviço recebe as opções do bot e consulta `enabled` para decidir se vai registrar o texto.
 
 ~~~typescript filename="src/ready-message.service.ts"
 import { Inject, Injectable, type SpraxiumOnReady } from '@spraxium/common';
@@ -77,7 +79,7 @@ export class ReadyMessageService implements SpraxiumOnReady {
 }
 ~~~
 
-Inclua o serviço em `providers` no arquivo `src/ready-message.module.ts`. É esse módulo que o Core carrega quando o bot ativa o plugin.
+Em `src/ready-message.module.ts`, registre o serviço em `providers`. Esse módulo é a parte do plugin que entra no bot. Se depois você quiser que outro serviço escolha a mensagem a partir do idioma do bot, pode colocá-lo nesse módulo e manter a mesma forma de ativar o plugin.
 
 ~~~typescript filename="src/ready-message.module.ts"
 import { Module } from '@spraxium/common';
@@ -92,7 +94,7 @@ export class ReadyMessageModule {}
 
 ## Exporte o descritor do plugin
 
-Crie `src/ready-message.plugin.ts`. Use em `id` o mesmo valor de `name` no `package.json` e em `configToken` o símbolo que o serviço injeta. Cada plugin cria o próprio símbolo para manter suas opções separadas.
+Em `src/ready-message.plugin.ts`, use `definePlugin` para reunir o nome, o módulo e as opções do pacote. O `id` precisa ser o mesmo `name` do `package.json`. Passe em `configToken` o símbolo que o serviço usou no `@Inject`, para ele receber a configuração certa.
 
 ~~~typescript filename="src/ready-message.plugin.ts"
 import { definePlugin } from '@spraxium/core';
@@ -117,11 +119,13 @@ export default definePlugin<ReadyMessageOptions>({
 });
 ~~~
 
-O objeto `defaults` é opcional. As opções do bot sobrescrevem esses valores. Objetos de dados aninhados são mesclados, arrays substituem o valor padrão e `undefined` deixa o default em vigor.
+Com `enabled: true` em `defaults`, o bot só precisa informar o texto na primeira instalação. Se quiser silenciar o aviso depois, pode passar `enabled: false`. Guarde em `defaults` as escolhas que servem para a maioria dos projetos e deixe cada bot preencher o que só ele sabe, como `message`. Objetos de opções se combinam com os padrões, arrays substituem a lista padrão e `undefined` mantém o padrão daquele campo.
+
+Cada plugin precisa ter um ID próprio. Quando dois pacotes declaram o mesmo ID ou quando o ID de um plugin difere do nome usado na configuração, a inicialização para e o logger indica os pacotes envolvidos. Use seu próprio escopo no npm e o nome completo do pacote como ID para a pessoa que instala conseguir identificar a integração.
 
 ## Compile e empacote o plugin
 
-Dê ao pacote um nome em um escopo que você controla. No `package.json`, declare os pacotes do Spraxium em `peerDependencies` para que o plugin use a mesma instância do framework que o bot. Declare-os também em `devDependencies` para compilar o plugin no próprio projeto.
+Preencha os dados do `package.json`. As peer dependencies indicam com quais versões do Spraxium o pacote pode trabalhar no bot. As mesmas dependências aparecem no desenvolvimento para você poder compilar o plugin sozinho. Use uma faixa que você consegue testar em um bot de verdade.
 
 ~~~json filename="package.json"
 {
@@ -154,7 +158,7 @@ Dê ao pacote um nome em um escopo que você controla. No `package.json`, declar
 }
 ~~~
 
-O export `./spraxium-plugin` expõe a entrada executável e sua declaração. O export `./spraxium.plugin.json` expõe o manifesto para ferramentas. Configure o `tsconfig.json` para gerar JavaScript e declarações em `dist`. Nos imports TypeScript do guia, `.js` aponta para os arquivos compilados que o Node vai carregar.
+`./spraxium-plugin` aponta para a entrada que o bot carrega e para a declaração que o editor lê. Já `./spraxium.plugin.json` é o manifesto que a CLI consulta. Como os caminhos acima apontam para `dist`, use um `tsconfig.json` que escreva o JavaScript e as declarações nessa pasta. Nos imports dos arquivos fonte, a extensão `.js` corresponde ao nome que o arquivo vai ter depois da compilação.
 
 ~~~json filename="tsconfig.json"
 {
@@ -174,7 +178,7 @@ O export `./spraxium-plugin` expõe a entrada executável e sua declaração. O 
 }
 ~~~
 
-Crie `scripts/write-plugin-manifest.mjs`. O descritor já contém um JSON Schema que o Core monta a partir do schema em TypeScript. O script acrescenta a versão npm, a descrição e o intervalo de versões do Core a partir do `package.json`.
+Crie `scripts/write-plugin-manifest.mjs` para escrever o JSON exportado. O script parte do manifesto do plugin e acrescenta versão, descrição e faixa do Core a partir do `package.json`. Assim, se a versão ou a compatibilidade mudar, você tem um só lugar para atualizar esses dados antes do próximo build.
 
 ~~~javascript filename="scripts/write-plugin-manifest.mjs"
 import { readFile, writeFile } from 'node:fs/promises';
@@ -201,7 +205,7 @@ await writeFile(
 );
 ~~~
 
-Rode os comandos na pasta do plugin. O arquivo gerado deve conter a entrada executável, as declarações e o manifesto JSON.
+Rode os comandos abaixo no diretório do plugin. O `npm pack` cria um arquivo local que você pode abrir ou instalar para ver o que uma pessoa recebe ao instalar o pacote. Confira se ali estão a entrada executável, a declaração TypeScript e o `spraxium.plugin.json`.
 
 ~~~bash filename="terminal"
 npm install
@@ -211,21 +215,21 @@ npm pack
 
 ## Teste no bot
 
-No diretório do bot, instale o arquivo que você acabou de empacotar. O exemplo considera que o projeto do plugin está em uma pasta vizinha chamada `ready-message`. Use o caminho onde seu arquivo foi gerado.
+Abra o diretório de um bot de teste e instale o pacote local. Neste exemplo, o projeto do plugin está ao lado da pasta do bot e se chama `ready-message`. Ajuste o caminho conforme o lugar em que você gerou o arquivo.
 
 ~~~bash filename="terminal"
 pnpm add file:../ready-message/acme-ready-message-0.1.0.tgz
 pnpm exec spraxium plugin sync
 ~~~
 
-Quando o pacote estiver disponível no seu registry, você também pode instalá-lo pelo nome e atualizar a tipagem.
+Depois que um pacote estiver disponível no seu registro, a instalação pelo nome traz os mesmos arquivos. O comando usa o nome do exemplo. Quando você publicar um plugin próprio, use o nome que escolheu.
 
 ~~~bash filename="terminal"
 pnpm add @acme/ready-message
 pnpm exec spraxium plugin sync
 ~~~
 
-Adicione o nome do pacote em `plugins` no `spraxium.config.ts` do bot. Como a mensagem já vem ativada pelo default, só falta escolher o texto.
+Registre o plugin na configuração do bot de teste. Como `enabled` tem valor padrão, basta informar a mensagem para testar.
 
 ~~~typescript filename="spraxium.config.ts"
 import { defineConfig } from '@spraxium/core';
@@ -239,25 +243,22 @@ export default defineConfig({
 });
 ~~~
 
-O `spraxium plugin sync` gera `src/spraxium-plugins.generated.d.ts`. A CLI encontra o plugin pelo manifesto e lê `ReadyMessageOptions` pela declaração da entrada exportada. `spraxium dev` e `spraxium build` também fazem a sincronização. Inclua a declaração gerada no projeto TypeScript que verifica a configuração do bot.
+Inicie o bot e confira o logger quando o cliente do Discord estiver pronto. Para experimentar a validação, deixe `message` como string vazia no bot de teste e veja qual opção aparece no diagnóstico. Coloque o texto de volta antes de iniciar novamente.
 
-Inicie o bot e confira a mensagem no logger. Depois, coloque uma string vazia em `message` para ver como o schema aponta o erro na inicialização.
+O comando de sincronização escreve `src/spraxium-plugins.generated.d.ts`, que liga o nome do pacote aos tipos das opções no editor. Se o projeto TypeScript usa uma lista própria de arquivos, inclua essa declaração junto do arquivo de configuração. Em `spraxium dev` e `spraxium build`, a CLI roda essa etapa como parte do comando.
 
 ## Propriedades do schema
 
-Use estas propriedades quando o schema básico de objeto precisar expressar outras regras.
+Use o tipo que corresponde ao valor que a pessoa precisa preencher. Em `type`, escolha `Object`, `Array`, `String`, `Number`, `Integer`, `Boolean`, `Null` ou `Function` no enum `PluginSchemaType`. Depois que o campo tem nome e tipo, vale usar `description` para explicar o que a pessoa deve informar ali, principalmente quando o nome sozinho deixa dúvida.
 
-- `type` usa `PluginSchemaType` para escolher o tipo esperado. Para objetos, `properties` nomeia os campos e `required` torna alguns obrigatórios. `additionalProperties` aceita um booleano ou um schema para campos fora da lista.
-- `patternProperties` aplica um schema às chaves de objeto que correspondem a uma expressão regular. `minProperties` define o mínimo de chaves e pode exigir pelo menos uma entrada em um mapa cujos nomes vêm do bot.
-- `items` define um schema para todos os itens de um array ou uma lista de schemas por posição. `minItems` e `maxItems` limitam o tamanho do array.
-- `minimum` e `maximum` são limites numéricos inclusivos. `minLength` e `maxLength` limitam o comprimento de um texto, e `pattern` verifica o texto por expressão regular.
-- `enum` lista os valores aceitos e `const` aceita um valor exato. `anyOf` aceita pelo menos um schema da lista, `oneOf` exige exatamente um, `allOf` exige todos e `not` rejeita valores que correspondem ao seu schema.
-- `description` explica o campo a quem configura o plugin. `definitions` guarda schemas reaproveitáveis e `$ref` aponta para um deles, como `#/definitions/channelId`.
+Para um conjunto fixo de opções, `properties` descreve os campos, `required` lista os obrigatórios e `additionalProperties` determina se chaves extras são permitidas ou se precisam seguir um schema. Se cada bot escolhe o nome das chaves, como num mapa de destinos por alias, `patternProperties` aplica regras a nomes que combinam com uma expressão regular. `minProperties` permite exigir que o mapa tenha pelo menos uma entrada.
 
-O enum de tipos inclui `Object`, `Array`, `String`, `Number`, `Integer`, `Boolean`, `Null` e `Function`. Use valores JSON nos defaults publicados. Declare com `PluginSchemaType.Function` um callback que o bot fornece em TypeScript. No JSON Schema, `x-spraxium-type` descreve esse campo para as ferramentas.
+Em listas, `items` define o schema de todos os itens ou um schema para cada posição. `minItems` e `maxItems` definem o tamanho da lista. Use `minimum` e `maximum` para limites numéricos inclusivos, `minLength` e `maxLength` para tamanho de texto e `pattern` para validar o formato de uma string.
+
+Quando a opção só aceita valores conhecidos, use `enum` para enumerar as escolhas ou `const` para exigir um valor exato. Se uma opção aceita formatos diferentes, `anyOf` pede pelo menos um schema válido, `oneOf` pede exatamente um e `allOf` exige todos. `not` exclui valores que correspondem ao schema indicado. Para repetir uma regra em mais de um campo, guarde em `definitions` e aponte para ela com um `$ref`, como `#/definitions/channelId`.
+
+Guarde em `defaults` valores que podem ser escritos como JSON. Quando o bot precisa passar uma função na configuração TypeScript, use `PluginSchemaType.Function` para o campo. No manifesto, `x-spraxium-type` indica às ferramentas que a opção é uma função.
 
 ## Quando o plugin gerencia recursos
 
-Se a integração coordena shards nativos no processo pai, use `onShardingManager`. O callback recebe o manager e as opções validadas depois que os shards estão prontos. Retorne uma função de limpeza caso o pai abra recursos. Serviços comuns do bot podem usar os hooks de ciclo de vida do módulo.
-
-[Registro e migração de plugins](/guide/config-plugins)
+Se um serviço do plugin abre uma conexão dentro do bot, ele pode usar os hooks de ciclo de vida do módulo para abrir e fechar esse recurso. Quando a integração precisa coordenar shards nativos no processo pai, use `onShardingManager` no descritor. O callback recebe o gerenciador e as opções validadas depois que os shards ficam prontos. Se o processo pai precisar liberar algum recurso no encerramento, retorne uma função de limpeza. [Providers e ciclo de vida](/guide/providers-and-lifecycle) · [Registro de plugins](/guide/config-plugins).

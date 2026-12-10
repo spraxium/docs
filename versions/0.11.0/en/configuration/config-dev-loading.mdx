@@ -1,8 +1,6 @@
 ---
-title: Dev Watch and Config Loading
-description: |
-  Configure the local development watcher to restart your bot predictably on file changes.
-  Learn the dev block fields, supported config filenames, and how environments are resolved at startup.
+title: "Local Development and Config Loading"
+description: "Choose which file changes restart the bot, see which config Spraxium loads, and set options for each environment."
 order: 6
 category: Configuration
 keywords:
@@ -16,144 +14,61 @@ keywords:
   - spraxium dev watch and config loading
 ---
 
+When you change a command while working on your bot, you usually want to try it as soon as you save. Run `pnpm exec spraxium dev` from the project directory to start the bot with a file watcher. When a watched change calls for a restart, the command starts a fresh bot process so you can test the new code. Use this workflow while editing locally. For a deployed bot, build the project and start the build with the environment settings for that deployment. [CLI development workflow](/guide/cli-dev).
+
 ## The dev block
 
-The _dev_ block controls the local development watcher that restarts your bot process when source files change. All fields are optional. The default entrypoint is `src/main.ts` and the default debounce is 300 milliseconds; most projects only need to adjust _debounce_ to prevent restart storms during rapid saves.
+Most projects can start with the defaults. Add `dev` in `spraxium.config.ts` if you need to change which changes trigger a restart, give your editor more time to finish saving, or pick a different entry file. These settings belong to the local watcher.
 
-```typescript filename="spraxium.config.ts"
+Here, we're working on a bot that loads translations from `locales/` and keeps some plugin settings in `config/`. A change in either folder should restart the bot, as should changes in `src/`, `.env`, `.env.local`, or the main config. Generated build files can change repeatedly as other tools run, so the example excludes that output.
+
+~~~typescript filename="spraxium.config.ts"
 import { defineConfig } from '@spraxium/core';
 
 export default defineConfig({
   dev: {
-    entrypoint: 'src/main.ts',
+    include: ['src', 'locales', 'config', 'spraxium.config.ts', '.env', '.env.local'],
+    exclude: ['dist'],
     debounce: 500,
-    include: ['locales'],
-    exclude: ['.spraxium/**', 'dist/**'],
   },
 });
-```
+~~~
 
-<Table>
-  <TableHead>
-    <TableRow>
-      <TableCell header>Field</TableCell>
-      <TableCell header>Type</TableCell>
-      <TableCell header>Default</TableCell>
-      <TableCell header>Purpose</TableCell>
-    </TableRow>
-  </TableHead>
-  <TableBody>
-    <TableRow>
-      <TableCell>*entrypoint*</TableCell>
-      <TableCell>string</TableCell>
-      <TableCell>src/main.ts</TableCell>
-      <TableCell>
-        File executed by the watcher when restarting the process.
-      </TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*include*</TableCell>
-      <TableCell>string[]</TableCell>
-      <TableCell>[]</TableCell>
-      <TableCell>
-        Additional directories to trigger restarts on change.
-      </TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*exclude*</TableCell>
-      <TableCell>string[]</TableCell>
-      <TableCell>[]</TableCell>
-      <TableCell>Glob patterns to ignore during file watching.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*debounce*</TableCell>
-      <TableCell>number</TableCell>
-      <TableCell>300</TableCell>
-      <TableCell>
-        Milliseconds to wait after a change before triggering a restart.
-      </TableCell>
-    </TableRow>
-  </TableBody>
-</Table>
+Use `include` when you want to narrow which changes trigger a restart. With the field omitted or set to an empty array, changes in the project can trigger a restart unless they match an exclusion. Once you list entries, only those paths or patterns qualify. For instance, if you list just `locales`, saving a command in `src` falls outside the selection. Add the actual name of your config file if you want saving it to restart the bot.
 
-<Callout tone="warning" title="Exclude generated directories">
-  Always add .spraxium/** and dist/** to the *exclude* list. These directories
-  change during build operations, and watching them causes infinite restart
-  loops that destabilize the watcher process.
-</Callout>
+`exclude` takes priority when both fields match. Use paths relative to the project directory or patterns such as `src/**/*.test.ts` to skip files you can edit without restarting the bot. The watcher already skips `node_modules`, `.git`, and `.spraxium`. Add `dist` if your build writes there while you work.
+
+`debounce` is how long the watcher waits after the last qualifying change before it starts the restart. The default is 300 milliseconds. An editor may save several files in quick succession when it applies a rename or formats a directory. A larger value such as 500 milliseconds gives those saves time to finish before the bot starts again.
+
+The CLI looks for `src/main.ts` first and then `main.ts` at the project root. Set `entrypoint` to a path relative to the project if you need to start another file. In 0.11.0 the CLI still needs one of the standard main files to recognize the bot. If you change the entry point, stop and start `spraxium dev` again so the launcher uses the new path.
 
 ## Supported config filenames
 
-The framework searches for your config file using the following priority order. In production mode, compiled output is checked first; in all other modes the TypeScript source takes precedence.
+If you keep your config in TypeScript, put `spraxium.config.ts` at the project root alongside `package.json`. During local development and in neutral mode, Spraxium looks for `spraxium.config.ts`, then `spraxium.config.js`, then `spraxium.config.mjs`. Keeping one main source file helps you see which settings you need to edit.
 
-<Table>
-  <TableHead>
-    <TableRow>
-      <TableCell header>Priority</TableCell>
-      <TableCell header>Path</TableCell>
-      <TableCell header>Mode</TableCell>
-    </TableRow>
-  </TableHead>
-  <TableBody>
-    <TableRow>
-      <TableCell>1</TableCell>
-      <TableCell>.spraxium/dist/spraxium.config.mjs or .js</TableCell>
-      <TableCell>Production only</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>2</TableCell>
-      <TableCell>dist/spraxium.config.mjs or .js</TableCell>
-      <TableCell>Production only</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>3</TableCell>
-      <TableCell>spraxium.config.ts</TableCell>
-      <TableCell>All modes</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>4</TableCell>
-      <TableCell>spraxium.config.js</TableCell>
-      <TableCell>All modes</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>5</TableCell>
-      <TableCell>spraxium.config.mjs</TableCell>
-      <TableCell>All modes</TableCell>
-    </TableRow>
-  </TableBody>
-</Table>
+Production gives priority to the files that can run from a build. With `NODE_ENV=production` set before the bot starts, Spraxium checks these locations in order.
+
+1. `.spraxium/dist/spraxium.config.mjs` then `.spraxium/dist/spraxium.config.js`
+2. `dist/spraxium.config.mjs` then `dist/spraxium.config.js`
+3. `spraxium.config.js` then `spraxium.config.mjs` at the project root
+4. The normal root lookup, where `spraxium.config.ts` can serve as the fallback
+
+That order matters when a change works locally but a deployed bot still uses an old setting. If production has a compiled config, rebuild the project after editing the source file and deploy the updated output.
 
 ## Environment resolution
 
-`NODE_ENV` is read once during startup and mapped to a _ConfigEnv_ object. This value never changes after the config has been loaded, so all environment-based branching must happen inside your _defineConfig_ callback.
+The object form of `defineConfig` is enough when all environments use the same settings. If you want more detail in logs during testing, pass a function instead. The bot calls it with `env`, whose flags tell you the mode selected from `NODE_ENV`.
 
-<Table>
-  <TableHead>
-    <TableRow>
-      <TableCell header>NODE_ENV</TableCell>
-      <TableCell header>Mode</TableCell>
-      <TableCell header>Active flags</TableCell>
-    </TableRow>
-  </TableHead>
-  <TableBody>
-    <TableRow>
-      <TableCell>production</TableCell>
-      <TableCell>production</TableCell>
-      <TableCell>isProd = true</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>neutral, staging, test</TableCell>
-      <TableCell>neutral</TableCell>
-      <TableCell>isNeutral = true</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>Any other value</TableCell>
-      <TableCell>development</TableCell>
-      <TableCell>isDev = true</TableCell>
-    </TableRow>
-  </TableBody>
-</Table>
+~~~typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
 
-## Next page
+export default defineConfig((env) => ({
+  debug: env.isDev || env.isNeutral,
+}));
+~~~
 
-[Components Overview](/guide/components-overview)
+`NODE_ENV=production` sets `env.isProd`. The values `neutral`, `staging`, and `test` all set `env.isNeutral`, so a staging deployment can share debug settings with tests. An unset or unrecognized value uses development mode and sets `env.isDev`. The example therefore enables debug messages for development and testing.
+
+To try staging with the local watcher, set `NODE_ENV` in the terminal before running `spraxium dev`. The CLI uses development settings when it reads the `dev` block, and the bot process uses its own `NODE_ENV` when it loads the full config. Keep the `dev` block available in development mode, and use the flags to vary the bot settings that matter across deployments.
+
+Other variables, such as `SLASH_GUILD_IDS`, are read from `process.env`. Put them in the terminal or have the bot load its environment file before creating the application. The standard templates use `EnvValidator.validate()` in the main file for that step. If you change a terminal variable while `spraxium dev` is running, stop and start the command so the new process inherits it. [Environment variables](/guide/env-overview) · [Core config fields](/guide/config-core-fields).
