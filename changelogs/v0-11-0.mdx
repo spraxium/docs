@@ -11,9 +11,9 @@ tags:
 published: true
 ---
 
-Spraxium 0.11.0 includes major changes to how plugins are configured and run. To enable an integration, put its package name under `plugins` in `spraxium.config.ts`. At startup, Core loads each plugin’s module, applies its defaults, and validates the options you supplied.
+Spraxium 0.11.0 changes how bots register and configure plugins. If you maintain a bot with several integrations, you can now open `spraxium.config.ts` and see which ones it uses. Each key under `plugins` is the name of a package installed in the project, and the object beside it holds that package's options.
 
-For a bot with buttons and scheduled jobs, you can use the Components defaults and set the São Paulo time zone for Schedule jobs that leave their own time zone unset.
+For a bot with buttons and scheduled jobs, `{}` lets Components use its defaults. The Schedule settings in this example set the São Paulo time zone for cron jobs that follow the plugin's time zone. The next person working on the bot can change the schedule from this file without first having to find the service that runs it.
 
 ~~~typescript filename="spraxium.config.ts"
 import { defineConfig } from '@spraxium/core';
@@ -29,13 +29,13 @@ export default defineConfig({
 });
 ~~~
 
-To update a 0.10 bot, move the options you passed to helpers under the corresponding package keys. Core loads each plugin’s module from that configuration, so remove the imports that only served to activate those plugins. You can keep options in a separate file per package. [Migration guide](/en/guide/config-plugins).
+When you update a bot from 0.10, start with the helpers you used to activate its plugins. Move each options object under the matching package name and remove the module imports that were only there to register the plugin. Your bot's commands, handlers, and services can keep using the integrations from their own modules. If a plugin has a long list of settings, put that object in a separate file and import it into the main config. [Migration guide](/en/guide/config-plugins).
 
-Community plugins follow the same process. Authors provide a module, an options schema, and a manifest. The CLI finds installed plugins through their manifests and uses package declarations to supply editor types. Run `spraxium plugin sync` to refresh those types. If two plugins declare the same ID, the logger names both and startup stops before the bot connects to Discord. [Create a plugin](/en/guide/config-creating-plugins).
+Community plugins use the same setup. After installing one, run `spraxium plugin sync` if you want your editor to pick up the options supplied by the package author. The bot checks configured plugins before it connects to Discord. If two plugins declare the same ID, the logger names both packages so you know where to look. [Create a plugin](/en/guide/config-creating-plugins).
 
 ## Slash commands by server
 
-You can also set the default destination for slash commands once per project. Set `SLASH_GUILD_IDS` in `.env` to one ID or a comma-separated list. With the variable unset, publication is global by default. An empty value raises a configuration error.
+A test server gives you somewhere to try a slash command before it reaches everyone who uses the bot. With `slash.guilds`, you can choose that server once for the project and leave the setting out of individual command definitions. This example reads `SLASH_GUILD_IDS` from the bot's environment. If your project loads a `.env` file, enter one server ID there or several separated by commas.
 
 ~~~typescript filename="spraxium.config.ts"
 import { defineConfig } from '@spraxium/core';
@@ -47,18 +47,20 @@ export default defineConfig({
 });
 ~~~
 
-If you keep a test server, choose what goes there by folder or command class. Set the include and exclude rules alongside the server ID. [Server publication examples](/en/guide/slash-commands-publishing).
+Leave the variable unset to publish globally by default. An empty value raises a configuration error, so a missing test server ID gets noticed before registration. If you have several servers and one should only receive commands from a particular folder, add `include` or `exclude` alongside that server's ID. The filters also accept command classes, which helps when there are only a couple of exceptions. [Server publication examples](/en/guide/slash-commands-publishing).
 
 ## New options for I18n, Webhook, and Signal Client
 
-In I18n, you can configure `pt-BR` as a fallback for a missing `pt-PT` translation before using the default locale. Webhook lets you set which mentions a destination accepts and adjust that rule for an individual send. Signal Client can limit how long each send attempt waits for Discord. [I18n](/en/guide/i18n-overview) · [Webhook](/en/guide/webhook-overview) · [Signal Client](/en/guide/signal-client-basics).
+You may support two related locales and finish revising one set of translations before the other. With `fallbackLocales`, a missing `pt-PT` translation can use the corresponding `pt-BR` entry before I18n tries the project's default locale. [Locale fallbacks](/en/guide/i18n-overview).
+
+Webhook lets you decide which mentions a destination accepts and change that rule for an individual message. That comes in handy when you relay text from a user and want to control who Discord can notify. The Signal Client now has a `requestTimeoutMs` setting for each attempt to send to Discord, so the service sending the event can handle an attempt that takes too long. [Webhook mentions](/en/guide/webhook-overview) · [Signal Client request timeout](/en/guide/signal-client-basics).
 
 ## New CLI templates
 
-The `moderation-bot` template includes `/mod timeout` and `/mod untimeout`. The `welcome-bot` template greets people when they join a server. Both are available in the CLI’s project selector.
+Choose `moderation-bot` if you're building tools for your moderation team. It starts with `/mod timeout` and `/mod untimeout`, so you can set up the permissions and try both actions before adding more commands. If your bot's first job is to greet new members, choose `welcome-bot`. It posts a welcome message when someone joins, with an option to choose the destination channel. Both templates appear when you create a project through the CLI.
 
 ~~~bash filename="terminal"
 spraxium new my-bot
 ~~~
 
-The HTTP template leaves the selector, and the deprecated package leaves the framework’s update workflow. [CLI templates](/en/guide/cli-new) · [RPC migration](/en/guide/rpc-http-migration).
+The `@spraxium/http` template left the selector when the package stopped receiving framework updates. If an existing bot uses that integration, the migration guide walks through keeping your routes in the backend and calling the bot through RPC. [CLI templates](/en/guide/cli-new) · [RPC migration](/en/guide/rpc-http-migration).

@@ -2,7 +2,7 @@
 name: spraxium-components
 description: "Register button and select handlers, build rows, and carry component context between Discord interactions."
 metadata:
-  framework-version: "0.11.0"
+  framework-version: "0.12.0"
 ---
 
 # Buttons, selects, and component context

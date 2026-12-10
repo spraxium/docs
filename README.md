@@ -3,7 +3,8 @@
 The [Spraxium site](https://spraxium.com/en/guide) builds its guides, release notes, roadmap and coding-agent skills from this repository.
 
 - `versions.json` selects the current version and lists the archived versions.
-- `versions/0.11.0/{en,pt,es}/` contains the active guides.
+- `versions/0.12.0/{en,pt,es}/` contains the active guides.
+- `versions/0.11.0/{en,pt,es}/` preserves the guides for the previous plugin release.
 - [Plugin author README](plugins/README.md) covers creating, packaging and registering a plugin.
 - `versions/0.10.1/{en,pt,es}/` preserves the prior plugin configuration and RPC guides.
 - `versions/0.10.0/{en,pt,es}/` preserves the previous RPC release.

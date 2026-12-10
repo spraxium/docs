@@ -2,7 +2,7 @@
 name: spraxium-architecture
 description: "Structure Spraxium modules, providers, and lifecycle hooks. Use when adding a feature, moving a service, or fixing dependency injection."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.12.0"
 ---
 
 # Organize a bot by feature

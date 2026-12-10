@@ -2,7 +2,7 @@
 name: spraxium-modals
 description: "Open and handle Discord modals with typed fields, validation, cached values and dynamic context. Use for forms and modal submit handling."
 metadata:
-  framework-version: "0.11.0"
+  framework-version: "0.12.0"
 ---
 
 # Discord modals

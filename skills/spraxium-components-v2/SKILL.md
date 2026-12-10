@@ -2,14 +2,14 @@
 name: spraxium-components-v2
 description: "Build Discord Components V2 containers, text and actions with Spraxium. Use when changing a V2 layout or a reply carrying the V2 flag."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.12.0"
 ---
 
 # Components V2
 
 ## Choose the message format at the entry point
 
-V2 is for layouts built from Discord components. Choose the schema, fluent or dynamic pattern from the version's V2 guide and keep that pattern inside the owning feature. Start with the example schema and handler so you can see how they are registered. Read the root module for the component plugin and the feature module for its handler and service. V2 belongs in a new or edited message where you can use the right payload. Older embed-based messages can stay on their existing flow.
+V2 is for layouts built from Discord components. Choose the schema, fluent or dynamic pattern from the version's V2 guide and keep that pattern inside the owning feature. Start with the example schema and handler so you can see how they are registered. Read `spraxium.config.ts` for the component plugin and the feature module for its handler and service. V2 belongs in a new or edited message where you can use the right payload. Older embed-based messages can stay on their existing flow.
 
 ## Keep generation and interaction separate
 

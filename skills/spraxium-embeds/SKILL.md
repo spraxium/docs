@@ -2,7 +2,7 @@
 name: spraxium-embeds
 description: "Build readable Discord embeds from typed schemas and service data. Use for conditional fields, dynamic formatting and pagination."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.12.0"
 ---
 
 # Discord embeds

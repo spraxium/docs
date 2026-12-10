@@ -2,7 +2,7 @@
 
 A Spraxium plugin is an npm package that brings a module and its configuration to a bot. Package a feature as a plugin when several bots need it and each bot should be able to activate it with a package name. Keep code that belongs to a single bot in that bot's feature modules.
 
-This guide builds `@acme/ready-message`, a plugin that logs a configurable message when the bot is ready. The example uses Spraxium 0.11 and legacy TypeScript decorators.
+This guide builds `@acme/ready-message`, a plugin that logs a configurable message when the bot is ready. The example uses Spraxium 0.12 and legacy TypeScript decorators.
 
 ## How registration works
 
@@ -140,14 +140,14 @@ Use a package name under a scope you control. Declare Spraxium packages as peer 
     "build": "tsc -p tsconfig.json && node scripts/write-plugin-manifest.mjs"
   },
   "peerDependencies": {
-    "@spraxium/common": "^0.11.0",
-    "@spraxium/core": "^0.11.0",
-    "@spraxium/logger": "^0.11.0"
+    "@spraxium/common": "^0.12.0",
+    "@spraxium/core": "^0.12.0",
+    "@spraxium/logger": "^0.12.0"
   },
   "devDependencies": {
-    "@spraxium/common": "^0.11.0",
-    "@spraxium/core": "^0.11.0",
-    "@spraxium/logger": "^0.11.0",
+    "@spraxium/common": "^0.12.0",
+    "@spraxium/core": "^0.12.0",
+    "@spraxium/logger": "^0.12.0",
     "typescript": "^7.0.2"
   }
 }

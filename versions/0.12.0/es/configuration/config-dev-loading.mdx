@@ -1,0 +1,65 @@
+---
+title: "Desarrollo local y carga de configuración"
+description: "Elige qué cambios reinician el bot, identifica el archivo de configuración y ajusta las opciones por entorno."
+order: 6
+category: Configuration
+---
+
+Cuando modificas un comando, lo habitual es guardarlo y volver a probarlo en Discord. Desde la carpeta del proyecto, ejecuta `pnpm exec spraxium dev` para arrancar el bot con un watcher, que es el proceso que observa los cambios en los archivos. Si un cambio requiere un reinicio, el comando arranca el bot de nuevo para que puedas probar el código actualizado. Este flujo sirve mientras trabajas en local. Para desplegar el bot, genera el build y ejecuta los archivos compilados con las opciones del entorno de destino. [Desarrollo con la CLI](/guide/cli-dev).
+
+## El bloque dev
+
+Puedes empezar con los valores predeterminados. Añade `dev` a `spraxium.config.ts` cuando quieras elegir qué cambios reinician el bot, dar un poco más de tiempo al editor entre guardados o arrancar desde otro archivo.
+
+En el ejemplo, el bot lee traducciones de `locales/` y guarda algunas opciones de los plugins en `config/`. Conviene reiniciar cuando cambia alguna de esas carpetas, cuando editas código en `src/` o cuando guardas `spraxium.config.ts`, `.env` o `.env.local`. La salida del build queda excluida porque otras herramientas pueden escribir allí varias veces mientras trabajas.
+
+~~~typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  dev: {
+    include: ['src', 'locales', 'config', 'spraxium.config.ts', '.env', '.env.local'],
+    exclude: ['dist'],
+    debounce: 500,
+  },
+});
+~~~
+
+Usa `include` para delimitar qué cambios provocan un reinicio. Si omites el campo o lo dejas como una lista vacía, los cambios del proyecto pueden reiniciar el bot siempre que no coincidan con una exclusión. Con elementos en la lista, solo cuentan las rutas o patrones que coinciden. Si añades únicamente `locales`, guardar un comando en `src` queda fuera de la selección. Añade el nombre del archivo de configuración si debe reiniciar el bot al guardarlo.
+
+`exclude` tiene prioridad cuando un archivo coincide con ambas listas. Puedes indicar rutas relativas al proyecto o patrones como `src/**/*.test.ts` si quieres trabajar en las pruebas sin reiniciar el bot cada vez. El watcher ya omite `node_modules`, `.git` y `.spraxium`. Añade `dist` si tu build escribe en esa carpeta mientras estás desarrollando.
+
+`debounce` es el tiempo que el watcher espera después del último cambio que cuenta para un reinicio. El valor predeterminado es 300 milisegundos. Al renombrar una clase o aplicar formato a una carpeta, el editor puede guardar varios archivos seguidos. Un valor como 500 milisegundos deja que termine esa serie de cambios antes de volver a arrancar el bot.
+
+La CLI busca primero `src/main.ts` y después `main.ts` en la raíz. Si necesitas iniciar el bot desde otro archivo, indica una ruta relativa al proyecto en `entrypoint`. En la 0.12.0, la CLI sigue necesitando uno de los archivos `main.ts` habituales para reconocer el bot. Si cambias el punto de entrada, detén y vuelve a ejecutar `spraxium dev` para aplicar el cambio.
+
+## Nombres de archivo de configuración admitidos
+
+Si escribes la configuración en TypeScript, coloca `spraxium.config.ts` en la raíz del proyecto, junto a `package.json`. En desarrollo y en modo neutro, Spraxium busca `spraxium.config.ts`, después `spraxium.config.js` y, por último, `spraxium.config.mjs`. Con un archivo principal es más fácil saber dónde se debe ajustar cada opción.
+
+En producción se da prioridad a los archivos compilados. Si estableces `NODE_ENV=production` antes de arrancar, Spraxium busca en este orden.
+
+1. `.spraxium/dist/spraxium.config.mjs` y luego `.spraxium/dist/spraxium.config.js`
+2. `dist/spraxium.config.mjs` y luego `dist/spraxium.config.js`
+3. `spraxium.config.js` y luego `spraxium.config.mjs` en la raíz
+4. La búsqueda habitual en la raíz, que permite recurrir a `spraxium.config.ts`
+
+El orden importa si un ajuste funciona en local pero el bot desplegado sigue usando el valor anterior. Si producción carga una configuración compilada, vuelve a generar el build tras modificar el archivo fuente y despliega el resultado actualizado.
+
+## Resolución del entorno
+
+Si todos los entornos usan las mismas opciones, puedes pasar un objeto a `defineConfig`. Para activar los mensajes de depuración durante las pruebas, por ejemplo, pasa una función. El bot la llama con `env`, que indica qué modo se eligió a partir de `NODE_ENV`.
+
+~~~typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig((env) => ({
+  debug: env.isDev || env.isNeutral,
+}));
+~~~
+
+`NODE_ENV=production` activa `env.isProd`. Los valores `neutral`, `staging` y `test` activan `env.isNeutral`, de modo que puedes usar las mismas opciones de depuración en preproducción y en las pruebas. Si la variable está ausente o tiene otro valor, se usa el modo de desarrollo y se activa `env.isDev`. En el ejemplo, los mensajes de depuración quedan activos en desarrollo y en modo neutro.
+
+Para probar preproducción con el watcher, define `NODE_ENV` en la terminal antes de ejecutar `spraxium dev`. La CLI lee el bloque `dev` en modo de desarrollo. El proceso del bot usa su propio `NODE_ENV` al cargar la configuración completa. Deja el bloque `dev` disponible en modo de desarrollo y usa las flags para variar las opciones del bot entre entornos.
+
+Otras variables, como `SLASH_GUILD_IDS`, se leen de `process.env`. Defínelas en la terminal o carga el archivo de entorno antes de crear la aplicación. Las plantillas de la CLI realizan ese paso en el archivo principal con `EnvValidator.validate()`. Si cambias una variable de la terminal con el watcher en marcha, detén y vuelve a ejecutar `spraxium dev` para que el nuevo proceso reciba ese valor. [Variables de entorno](/guide/env-overview) · [Campos de configuración de Core](/guide/config-core-fields).

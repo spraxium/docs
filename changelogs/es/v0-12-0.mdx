@@ -1,0 +1,96 @@
+---
+title: "Spraxium 0.12.0, menús por servidor y tareas por shard"
+summary: "Los menús contextuales siguen la configuración de publicación, Schedule incorpora tareas locales e I18n corrige la construcción de componentes traducidos."
+version: "0.12.0"
+date: ""
+banner: "/0.12.0.png"
+tags:
+  - release
+  - core
+  - env
+  - schedule
+  - i18n
+  - rpc
+published: false
+---
+
+Spraxium 0.12.0 reúne correcciones para bots que ya funcionan con la 0.11. El servidor que usas para probar comandos slash ahora puede recibir también los menús contextuales con la misma configuración. Si el bot usa componentes traducidos o ejecuta tareas en varios shards, conviene revisar cómo se comportan al actualizar.
+
+## Los Components V2 traducidos pasan a usar `await`
+
+Un comando de perfil puede mostrar un panel en el idioma de la persona que lo abre y completar parte del contenido con datos de la interacción. El handler tiene que esperar a que `V2Service` termine de construir los componentes antes de responder. Por eso, `buildLocalizedV2()` devuelve ahora una `Promise<V2ReplyPayload>`. Si ya llamabas a esa función en la 0.11, espera el resultado con `await` antes de pasarlo a Discord.
+
+~~~typescript filename="profile.handler.ts"
+const payload = await buildLocalizedV2({
+  containerClass: ProfileContainer,
+  locale,
+  v2Service: this.v2Service,
+});
+
+await interaction.reply(payload);
+~~~
+
+Cada interacción prepara su respuesta traducida de forma independiente. Si dos personas abren el mismo panel a la vez, cada una puede recibirlo en su idioma. El builder traduce los botones y selectores dentro de `@V2Section` y `@V2Row` y propaga el contexto de flujo que recibe del handler. También corregimos casos en los que faltaban traducciones de opciones dinámicas, los modales heredados perdían campos o los embeds traducidos perdían iconos y descripciones. Un bot que usa I18n solo para traducir texto puede cargarlo sin instalar `@spraxium/components`. [Builders de componentes traducidos](/es/guide/i18n-components).
+
+Cuando falta una traducción, la búsqueda de un idioma alternativo se aplica también a los comandos slash, sus opciones y sus valores de elección. Corregimos además la lectura de referencias JSON, la inserción de valores en el texto y la selección de plurales. Esto ayuda si el bot admite varios idiomas y ya tienes uno completo mientras sigues traduciendo los demás. [Referencias de traducción](/es/guide/i18n-references).
+
+Si guardas las preferencias de idioma en una base de datos, puedes registrar su almacén en el `onBoot()` de un módulo. El almacén nuevo empieza a recibir operaciones cuando termina de inicializarse, y el anterior termina las que siguen en curso antes de cerrarse. Cuando el almacén permite borrar preferencias, `clearUserLocale()` y `clearGuildLocale()` sirven para que el usuario o el servidor vuelvan al idioma que les corresponda. [Almacenes de preferencias de idioma](/es/guide/i18n-store).
+
+## Los menús contextuales siguen la publicación de los comandos slash
+
+Si ya usas `slash.guilds` para probar comandos slash en un servidor, ahora puedes enviar allí los menús que aparecen al hacer clic con el botón derecho en un usuario o un mensaje. Un `@ContextMenuCommand` sin `guild` ni `scope` sigue la selección de servidores del proyecto. Con `include` y `exclude` puedes filtrar ambos tipos de comando por carpeta o por clase.
+
+~~~typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  slash: {
+    guilds: process.env.SLASH_GUILD_IDS,
+  },
+});
+~~~
+
+Indica `scope: 'global'` en un menú que deba seguir disponible en todos los servidores. Usa `guild` para fijar un menú en un servidor concreto. Si trasladas un menú que ya era global, elimina su registro global anterior en Discord para que deje de aparecer allí. Si un servidor sigue en la configuración y los filtros lo dejan sin comandos, la siguiente publicación elimina sus registros antiguos. [Alcance y migración de los menús contextuales](/es/guide/context-menu-overview).
+
+## Env lee y valida en el orden esperado
+
+A veces conviene limpiar un valor de `.env` antes de comprobarlo. Los decoradores de transformación y validación se ejecutan ahora de arriba abajo, en el orden en que se leen en el esquema. Revisa los campos que dependían del orden anterior. En este ejemplo, el texto pasa por `trim()` antes de llegar a `@IsString()`, así que un valor que solo contiene espacios queda vacío y se rechaza.
+
+~~~typescript filename="app.env.ts"
+import { Env, EnvSchema, IsString, Transform } from '@spraxium/env';
+
+@EnvSchema()
+export class AppEnv {
+  @Env('BOT_LABEL')
+  @Transform((value) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  botLabel!: string;
+}
+~~~
+
+Si el bot falla al arrancar, el diagnóstico debe indicar qué campo hace falta corregir. Los valores marcados como secretos quedan protegidos en los errores, los avisos de recarga y los datos expuestos sobre el arranque. También corregimos la herencia de esquemas, los valores predeterminados declarados mediante decoradores y la validación de JSON, enums, direcciones e IDs de Discord. `KEY=` sigue siendo un valor indicado y `@IsString()` lo rechaza cuando está vacío. [Referencia de validadores](/es/guide/env-validators).
+
+Al trabajar con `spraxium dev`, puedes dar prioridad a un valor que definiste en la terminal. La recarga conserva ese valor. Si borras una clave que se había leído del archivo, la siguiente lectura descarta su valor anterior. El parser también interpreta mejor los valores entre comillas, los comentarios y el texto de varias líneas. [Carga del entorno en desarrollo](/es/guide/config-dev-loading).
+
+## Una tarea por shard
+
+Si varios procesos tienen su propia caché en memoria, cada uno tiene que limpiar la suya. Para ese tipo de tarea, los decoradores de Schedule admiten `local: true`. Una tarea que envía un solo informe para todo el bot puede usar el valor predeterminado y dejar que Redis coordine qué proceso la ejecuta.
+
+~~~typescript filename="cache-jobs.service.ts"
+@Interval(60_000, { name: 'clear-expired-cache', local: true })
+clearExpiredCache(): void {
+  this.cache.clearExpired();
+}
+~~~
+
+Una tarea de un solo disparo podía ejecutarse dos veces si pausabas y reanudabas la programación durante una ejecución manual. Schedule ahora da esa tarea por completada al terminar. También corregimos la liberación de locks de Redis cuando acaba una tarea o se cierra el driver. Si Discord tarda demasiado en confirmar que el bot está listo, Spraxium libera los recursos de los plugins al cerrar el intento de arranque.
+
+Las expresiones cron requieren ahora cinco o seis campos. Si usabas una macro como `@daily`, sustitúyela por una expresión como `0 0 * * *` para ejecutar la tarea a medianoche en su zona horaria. `validateCronExpression()` y `getNextRunDate()` sirven para comprobar una expresión o mostrar la próxima fecha antes de guardarla. Al inspeccionar tareas también puedes ver si están pausadas o deshabilitadas y consultar su fecha, zona horaria o alcance local cuando corresponda. [Decoradores de Schedule](/es/guide/schedule-decorators-jobs) · [Drivers y locks](/es/guide/schedule-drivers-ops).
+
+## Plugins, RPC y ejemplos
+
+Al cambiar el esquema de un plugin en modo watch, la CLI necesita un manifiesto que corresponda a la última compilación. Los plugins oficiales y el adaptador RPC escriben el manifiesto cuando termina un build correctamente. Las comprobaciones de empaquetado verifican que ese archivo llegue a quien instale el paquete. También actualizamos las descripciones, enlaces y palabras clave de los 15 paquetes activos, unificamos las versiones de Node.js de los ejemplos de RPC e incluimos la licencia en `@spraxium/rpc-server`.
+
+Si tu bot usa `@spraxium/rpc`, actualiza el adaptador junto con el framework. El adaptador 0.12.0 requiere Core, Common y Logger de la serie 0.12. Mantén los paquetes de RPC en la misma versión al actualizar el bot y los servicios que lo llaman. [Guía de RPC](/es/guide/rpc-quickstart).
+
+Las pruebas de las plantillas de bases de datos usan el mismo validador de entorno que el bot generado. Actualizamos los ejemplos y revisamos las guías de registro, creación de plugins y desarrollo local en español, inglés y portugués. La categoría del paquete descontinuado `@spraxium/http` sale de la documentación activa. Los proyectos que lo usan pueden consultar las guías archivadas de su versión y seguir la migración a RPC. [Ejemplos de bots](/es/guide/examples) · [Plantillas de bases de datos](/es/guide/cli-database) · [Migración de HTTP a RPC](/es/guide/rpc-http-migration).

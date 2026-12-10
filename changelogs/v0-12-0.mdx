@@ -1,0 +1,96 @@
+---
+title: "Spraxium 0.12.0, menus by server and jobs by shard"
+summary: "Context menus follow the publication settings, Schedule gains local jobs, and I18n fixes localized component builds."
+version: "0.12.0"
+date: ""
+banner: "/0.12.0.png"
+tags:
+  - release
+  - core
+  - env
+  - schedule
+  - i18n
+  - rpc
+published: false
+---
+
+Spraxium 0.12.0 brings a set of fixes for bots already running on 0.11. A server you set aside for slash command testing can now receive context menus through the same settings. If your bot uses translated components or scheduled jobs, there are a few places worth checking as you upgrade.
+
+## Localized Components V2 now use `await`
+
+A profile command might build a panel in the reader's language and fill in parts of it with data from the interaction. The handler needs to wait for `V2Service` to finish building those components before it can reply. In 0.12, `buildLocalizedV2()` returns a `Promise<V2ReplyPayload>`. If you called it on 0.11, add `await` before passing the result to Discord.
+
+~~~typescript filename="profile.handler.ts"
+const payload = await buildLocalizedV2({
+  containerClass: ProfileContainer,
+  locale,
+  v2Service: this.v2Service,
+});
+
+await interaction.reply(payload);
+~~~
+
+Each interaction now builds its own localized response, so two people opening the same panel at once can get the right language. The builder translates buttons and selects inside `@V2Section` and `@V2Row` and passes along the handler's flow context. We also fixed cases where dynamic select options missed their translations, inherited modals lost fields, or localized embeds dropped icons and descriptions. Bots that only translate text can load I18n without installing `@spraxium/components`. [Localized component builders](/en/guide/i18n-components).
+
+The fallback for a missing translation now applies to slash commands, their options, and their choices. We also corrected JSON reference loading, values inserted into translated text, and plural selection. This helps when one locale is complete and you're still filling in the other languages that your bot supports. [Translation references](/en/guide/i18n-references).
+
+If you keep language preferences in a database, you can register the store in a module's `onBoot()` hook. It starts handling requests once it is ready, and the previous store finishes its pending work before it closes. Stores that can delete preferences support actions such as returning to the server language through `clearUserLocale()` or clearing the server override with `clearGuildLocale()`. [Locale stores](/en/guide/i18n-store).
+
+## Context menus follow slash publication settings
+
+If you keep a separate server for slash command testing, `slash.guilds` can now send your right-click menus there too. A `@ContextMenuCommand` without its own `guild` or `scope` follows the project's server selection. Use `include` and `exclude` with folders or command classes for both kinds of command.
+
+~~~typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  slash: {
+    guilds: process.env.SLASH_GUILD_IDS,
+  },
+});
+~~~
+
+Set `scope: 'global'` on a menu that should remain available in every server. Use `guild` to pin one menu to a particular server. If you move a menu that was already global, remove its previous global registration in Discord so it stops appearing there. When a server is still in the config and filtering leaves it with an empty command list, the next publish clears that server's old registrations. [Context menu scope and migration](/en/guide/context-menu-overview).
+
+## Env reads and validates in the expected order
+
+A value from `.env` sometimes needs to be cleaned up before you check it. Transform and validation decorators now run from top to bottom, in the order you read them in the schema. Review fields that relied on the old order. Here, trimming happens before `@IsString()`, so a value containing only spaces becomes an empty string and fails validation.
+
+~~~typescript filename="app.env.ts"
+import { Env, EnvSchema, IsString, Transform } from '@spraxium/env';
+
+@EnvSchema()
+export class AppEnv {
+  @Env('BOT_LABEL')
+  @Transform((value) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  botLabel!: string;
+}
+~~~
+
+A startup error should point to the setting that needs work. Values marked as secret stay protected in diagnostics, reload messages, and the exposed startup data. We also fixed inherited schemas, defaults set by decorators, and validators for JSON, enums, addresses, and Discord IDs. `KEY=` still counts as a supplied value, and `@IsString()` rejects it when it's empty. [Validator reference](/en/guide/env-validators).
+
+With `spraxium dev`, a value you set in the terminal can override the file. Reloading now respects that choice. When you delete a key that came from the file, the next read drops the old value. The parser also handles quoted values, comments, and multiline text more reliably. [Environment loading in development](/en/guide/config-dev-loading).
+
+## A job for every shard
+
+When several processes each have an in-memory cache, each process needs to clean up its own. Set `local: true` for that kind of job. A job that sends one report for the whole bot can keep the default and let the Redis driver coordinate which process runs it.
+
+~~~typescript filename="cache-jobs.service.ts"
+@Interval(60_000, { name: 'clear-expired-cache', local: true })
+clearExpiredCache(): void {
+  this.cache.clearExpired();
+}
+~~~
+
+A one-shot job could run twice if you paused and resumed its schedule during a manual run. The scheduler now marks the job complete when that run finishes. We also corrected Redis lock cleanup at the end of a run and when the driver shuts down. If Discord takes too long to report that the bot is ready, Spraxium releases plugin resources when it ends that startup attempt.
+
+Cron expressions now require five or six fields. If you used a macro such as `@daily`, replace it with an expression such as `0 0 * * *` to run at midnight in the job's time zone. Use `validateCronExpression()` or `getNextRunDate()` when you need to check a schedule or show its next date before saving it. Job inspection also shows whether the job is paused or disabled, along with its date, time zone, or local scope when applicable. [Schedule decorators](/en/guide/schedule-decorators-jobs) · [Drivers and locks](/en/guide/schedule-drivers-ops).
+
+## Plugins, RPC, and examples
+
+When you change a plugin schema in watch mode, the CLI needs a manifest that matches the code you just built. The official plugins and the RPC adapter write their manifests after a successful build, and packaging checks verify that the file ships in the installable archive. We also updated descriptions, links, and keywords for the 15 active npm packages, aligned Node.js versions in the RPC examples, and added the license to the `@spraxium/rpc-server` package.
+
+If your bot uses `@spraxium/rpc`, update the bot adapter along with the framework. The 0.12.0 adapter requires Core, Common, and Logger in the 0.12 series. Keep the RPC packages on the same version when you update the bot and the services that call it. [RPC guide](/en/guide/rpc-quickstart).
+
+The database template tests use the same environment validator as the generated bot. We also updated bot examples and revised the plugin registration, plugin authoring, and local development guides in English, Portuguese, and Spanish. The retired `@spraxium/http` category leaves the active docs. Projects that still use it can refer to the archived guides for their installed version and follow the migration guide to RPC. [Bot examples](/en/guide/examples) · [Database templates](/en/guide/cli-database) · [HTTP to RPC migration](/en/guide/rpc-http-migration).

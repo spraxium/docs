@@ -2,7 +2,7 @@
 name: spraxium-exceptions
 description: "Define domain errors and user-visible Discord replies through Spraxium's exception pipeline, layouts, and logging."
 metadata:
-  framework-version: "0.10.0"
+  framework-version: "0.12.0"
 ---
 
 # Exceptions and error replies
