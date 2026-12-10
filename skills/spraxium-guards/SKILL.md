@@ -2,7 +2,7 @@
 name: spraxium-guards
 description: "Apply built-in or custom guards to Spraxium handlers. Use for roles, permissions, guild-only checks, and guard options."
 metadata:
-  framework-version: "0.11.0"
+  framework-version: "0.12.0"
 ---
 
 # Guards and access checks
@@ -13,7 +13,7 @@ Decide who can perform the operation and whether that rule depends on the server
 
 ## Implement a custom guard against its runtime context
 
-Use `@Guard` and implement `SpraxiumGuard.canActivate`. Use `ExecutionContext` to obtain the guild, user, and member. Handle direct messages and uncached guild members. The member roles in discord.js can come as a cached manager or an array, as the VIP example shows. Use `@GuardOption` and `withOptions` when callers supply policy settings. Spraxium 0.11.0 constructs guards without constructor arguments. Use `ExecutionContext` for request data and `@GuardOption` for fixed configuration. If a policy requires an injected service, call it from the handler before acting.
+Use `@Guard` and implement `SpraxiumGuard.canActivate`. Use `ExecutionContext` to obtain the guild, user, and member. Handle direct messages and uncached guild members. The member roles in discord.js can come as a cached manager or an array, as the VIP example shows. Use `@GuardOption` and `withOptions` when callers supply policy settings. Spraxium 0.12.0 constructs guards without constructor arguments. Use `ExecutionContext` for request data and `@GuardOption` for fixed configuration. If a policy requires an injected service, call it from the handler before acting.
 
 ## Exercise a denial and report it well
 

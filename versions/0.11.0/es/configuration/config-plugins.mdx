@@ -1,21 +1,15 @@
 ---
 title: "Registro de plugins"
-description: "Instala un plugin, actívalo por nombre de paquete y elige cómo organizar sus opciones."
+description: "Activa plugins oficiales y de la comunidad por nombre de paquete y organiza sus opciones en un lugar."
 order: 3
 category: "Configuration"
 ---
 
-Un plugin te permite añadir al bot funciones que puedes aprovechar en varios proyectos, como los botones, las traducciones o las tareas programadas. Desde `spraxium.config.ts` eliges qué integraciones se activan y qué valores usa cada una. Los módulos de tu bot siguen definiendo qué hace con esas funciones.
-
-Al instalar un paquete, su código queda disponible en el proyecto. Su entrada en `plugins` le indica a Spraxium que lo active al arrancar. Otros paquetes se usan directamente desde el código. Un backend que envía eventos con `@spraxium/signal-client`, por ejemplo, instala el cliente en el backend y lo utiliza desde sus propios servicios.
-
 ## Activar un paquete instalado
 
-Escribe el nombre tal como figura en `name` dentro del `package.json` del paquete. El ejemplo usa un bot con botones, traducciones y tareas programadas. Desde la carpeta del bot, instala las dependencias que necesites. El comando usa la versión 0.11.0, que es la que cubre esta guía.
+Añade el nombre exacto del paquete npm a `plugins` en `spraxium.config.ts`. Spraxium carga el descriptor del paquete e instala su módulo antes de iniciar los módulos del bot. Un objeto vacío activa un plugin cuyas opciones obligatorias ya tienen valores predeterminados. También puedes usar un paquete con sus imports habituales, como `@spraxium/signal-client` en un backend externo.
 
-~~~bash filename="terminal"
-pnpm add @spraxium/components@0.11.0 @spraxium/i18n@0.11.0 @spraxium/schedule@0.11.0
-~~~
+En el ejemplo, Components usa los valores predeterminados. I18n carga una referencia llamada `commands` de `./locales/commands` y usa `en-US` como idioma predeterminado. Schedule usa la zona horaria de São Paulo en los jobs cron sin zona propia.
 
 ```typescript filename="spraxium.config.ts"
 import { defineConfig } from '@spraxium/core';
@@ -36,26 +30,18 @@ export default defineConfig({
 });
 ```
 
-En Components basta con `{}` porque los valores predeterminados sirven para este caso. I18n necesita saber dónde buscar las traducciones. Aquí, `en-US` es el idioma predeterminado y la carpeta `./locales/commands` contiene el grupo de traducciones llamado `commands`. En Schedule, `timezone` indica qué zona horaria usan las tareas cron que no tienen una propia.
-
-Un plugin de la comunidad se activa del mismo modo. Tras instalarlo, añade su nombre a `plugins` y revisa qué opciones pide el autor. Si hace falta un ID de canal o el contenido de un mensaje, indica el valor en la entrada del paquete. En la guía para autores puedes construir un plugin pequeño e instalarlo localmente en tu bot. [Crear un plugin](/guide/config-creating-plugins).
-
 ## Paquetes oficiales que puedes activar
 
-Elige el plugin según lo que necesite el bot. Si recibe formularios, puedes empezar con Components. Si tiene que mandar recordatorios a horas concretas, Schedule se encarga de ejecutar esas tareas.
-
-- [`@spraxium/components`](/guide/components-overview) crea botones, selectores y modales con opciones comunes a los componentes.
-- [`@spraxium/i18n`](/guide/i18n-overview) carga traducciones y elige el idioma y la forma plural de cada mensaje.
-- [`@spraxium/schedule`](/guide/schedule-config-pattern) ejecuta tareas programadas y coordina qué instancia puede ejecutarlas.
-- [`@spraxium/signal`](/guide/signal-bot-runtime) permite que el bot reciba eventos firmados de un servicio externo.
-- [`@spraxium/webhook`](/guide/webhook-overview) envía mensajes a webhooks de Discord. Puedes referirte a un destino con un alias como `alerts`.
-- [`@spraxium/rpc`](/guide/rpc-configuration) permite que un backend invoque un método del bot y use la respuesta.
+- [`@spraxium/components`](/guide/components-overview). Construye botones, selects y modales con opciones de errores y contexto.
+- [`@spraxium/i18n`](/guide/i18n-overview). Carga traducciones y resuelve idiomas y formas plurales.
+- [`@spraxium/schedule`](/guide/schedule-config-pattern). Ejecuta tareas programadas y coordina sus locks.
+- [`@spraxium/signal`](/guide/signal-bot-runtime). Recibe eventos firmados mediante webhooks de Discord.
+- [`@spraxium/webhook`](/guide/webhook-overview). Envía mensajes a webhooks de Discord mediante alias.
+- [`@spraxium/rpc`](/guide/rpc-configuration). Recibe llamadas autenticadas a métodos desde un backend.
 
 ## Opciones en archivos separados
 
-Cuando solo hay un par de opciones, es cómodo leerlas dentro de `spraxium.config.ts`. Si una configuración crece, puedes guardar las opciones de cada plugin en su propio archivo. Quien revise el proyecto seguirá viendo los paquetes activos en la configuración principal y podrá abrir solo el archivo que necesita editar.
-
-En el ejemplo, `schedule.config.ts` guarda la zona horaria y la duración predeterminada de un lock, expresada en milisegundos. Esa duración importa cuando el driver usa un plazo de expiración para la reserva de una tarea. Con `satisfies ScheduleConfig`, TypeScript comprueba que las opciones se ajustan al tipo que exporta el paquete.
+Cuando un plugin tiene varias opciones, puedes exportarlas desde su propio archivo. Conserva los nombres de los paquetes en `spraxium.config.ts` para ver todas las integraciones activas en un lugar. Para una o dos opciones normalmente basta con un objeto en el archivo principal. El tipo exportado por el paquete Schedule verifica las opciones del archivo separado.
 
 ```typescript filename="config/schedule.config.ts"
 import type { ScheduleConfig } from '@spraxium/schedule';
@@ -65,8 +51,6 @@ export const scheduleOptions = {
   defaultLockTtlMs: 60_000,
 } satisfies ScheduleConfig;
 ```
-
-Importa las opciones en el archivo principal y pásalas a la misma clave que usarías con el objeto escrito dentro de la configuración.
 
 ```typescript filename="spraxium.config.ts"
 import { defineConfig } from '@spraxium/core';
@@ -83,14 +67,12 @@ export default defineConfig({
 
 ## Valores predeterminados, validación y TypeScript
 
-Indica las opciones que quieres cambiar. En un objeto con varios campos, cambiar uno puede dejar los demás con sus valores predeterminados. Si proporcionas un array, sustituye la lista completa. Para añadir un elemento a una lista predeterminada, escribe toda la lista que quieres usar. Un campo con `undefined` conserva su valor predeterminado, y los adaptadores que se pasan desde el código mantienen sus métodos y su estado.
+El framework combina los objetos de datos anidados con los valores predeterminados. Los adaptadores suministrados por código conservan sus métodos y su estado. Un array reemplaza el array predeterminado completo. Un valor `undefined` conserva el valor predeterminado. Las opciones inválidas, las propiedades obligatorias ausentes y los IDs de plugin duplicados interrumpen el inicio antes de conectarse a Discord. El logger muestra el paquete y la ruta de la opción en los errores de validación.
 
-El editor puede comprobar el tipo de las opciones cuando el plugin lo proporciona. Si acabas de añadir o quitar un paquete, ejecuta `pnpm exec spraxium plugin sync` en la carpeta del bot para actualizar los tipos antes de arrancar. `spraxium dev` y `spraxium build` ya los sincronizan. Si el proyecto TypeScript limita los archivos que incluye, añade la configuración y `src/spraxium-plugins.generated.d.ts` para que pueda comprobar la configuración con esos tipos.
-
-El bot valida las opciones durante el arranque. Cuando falta un valor obligatorio o una opción es inválida, el logger indica el paquete y el campo que debes revisar. Si hay dos plugins con el mismo ID, el arranque se detiene antes de conectar con Discord. El mensaje identifica ambos paquetes para que puedas revisar qué dependencias instalaste o pedir al autor que corrija el ID.
+Ejecuta `spraxium plugin sync` después de añadir o quitar plugins si necesitas actualizar el autocompletado antes de ejecutar el bot. La CLI también hace este paso durante `spraxium dev` y `spraxium build`. Descubre los plugins mediante sus manifiestos y genera `src/spraxium-plugins.generated.d.ts` con referencias al tipo de opciones exportado por cada paquete. Incluye `src/**/*.d.ts` si tu proyecto TypeScript declara rutas explícitas.
 
 ## Migrar desde la 0.10
 
-Empieza por los helpers que usabas para configurar cada integración. Mueve las opciones a las claves de los paquetes correspondientes y quita los imports de esos helpers. Revisa también el módulo del bot y elimina los imports de módulos que solo estaban ahí para activar el plugin. Conserva los módulos en los que definiste los comandos, handlers y servicios de tu proyecto.
+Mueve el objeto que pasabas a cada helper `define…` a la clave del paquete correspondiente y elimina el import del helper. La entrada de `plugins` ya carga el módulo. Conserva tus módulos de funcionalidades y las clases que utilizan los servicios del plugin.
 
-Arranca el bot en desarrollo después de mover las opciones. Si el logger indica que falta un campo obligatorio, consulta la guía de ese paquete y revisa su entrada. Cuando el bot haya arrancado, prueba una acción que use el plugin, como pulsar un botón o ejecutar una tarea en el servidor de pruebas. [Desarrollo local y carga de configuración](/guide/config-dev-loading).
+[Crear un plugin](/guide/config-creating-plugins)

@@ -2,7 +2,7 @@
 name: spraxium-cli
 description: "Scaffold a Spraxium project, generate feature files, and use dev, build and version-switch commands for the right release."
 metadata:
-  framework-version: "0.11.0"
+  framework-version: "0.12.0"
 ---
 
 # Spraxium CLI
@@ -12,7 +12,7 @@ metadata:
 Inspect packageManager, manifest, lockfile and the installed CLI release. Run its documented help to confirm templates, flags and schematics. In a new approved directory start with the official TypeScript template and read the closest example. Keep the user's package manager. Reuse the expected `src/main.ts` and module layout and use placeholders in `.env.example`. In an existing repository, avoid creating a second scaffolding over its tracked files.
 
 ~~~bash
-pnpm dlx @spraxium/cli@0.11.0 new my-bot
+pnpm dlx @spraxium/cli@0.12.0 new my-bot
 pnpm exec spraxium generate --help
 pnpm exec spraxium plugin sync
 ~~~

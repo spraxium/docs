@@ -1,0 +1,96 @@
+---
+title: "Plugin Registration"
+description: "Install a plugin, enable it by package name, and decide where its options belong."
+order: 3
+category: "Configuration"
+---
+
+A bot can use a plugin for tasks that come up in more than one project, such as handling buttons or running scheduled jobs. The plugin brings the feature into your bot, and `spraxium.config.ts` is where you decide whether to use it and what settings it should have. Your own modules still describe what the bot does with that feature.
+
+Installing a package makes it available to the project. Giving it a key under `plugins` tells Spraxium to activate it when the bot starts. Some packages are libraries you use through imports. An external backend that sends events with `@spraxium/signal-client`, for example, installs the client in the backend and calls it from its own code.
+
+## Activate an installed package
+
+Use the exact name from the package's `package.json`. The example below is for a bot that uses buttons, translations, and scheduled jobs. Install the packages you actually use from the bot's project directory. These commands target the 0.12.0 release covered by this guide.
+
+~~~bash filename="terminal"
+pnpm add @spraxium/components@0.12.0 @spraxium/i18n@0.12.0 @spraxium/schedule@0.12.0
+~~~
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  plugins: {
+    '@spraxium/components': {},
+
+    '@spraxium/i18n': {
+      defaultLocale: 'en-US',
+      references: [{ name: 'commands', path: './locales/commands' }],
+    },
+
+    '@spraxium/schedule': {
+      timezone: 'America/Sao_Paulo',
+    },
+  },
+});
+```
+
+Components works with `{}` here because its defaults are enough for the example. I18n needs to know where to look for translations. This config uses `en-US` as the default language and looks in `./locales/commands` for the group of translations named `commands`. Give Schedule a `timezone` when cron jobs that leave their own time zone unset should follow a particular region.
+
+This works for a community plugin too. Once the package is installed, give it a key under `plugins` and fill in the options from its documentation. If a plugin requires a setting such as a channel ID or message, supply it alongside the package name. The guide for plugin authors builds a small package you can install locally and try. [Create a plugin](/guide/config-creating-plugins).
+
+## Official packages you can activate
+
+Choose a plugin based on the job your bot needs to do. A bot that handles forms may only need Components, while a bot that runs monthly reminders can add Schedule once it needs those jobs.
+
+- [`@spraxium/components`](/guide/components-overview) handles buttons, selects, and modals, with settings shared across those components.
+- [`@spraxium/i18n`](/guide/i18n-overview) loads translations and chooses the language and plural form for a message.
+- [`@spraxium/schedule`](/guide/schedule-config-pattern) runs scheduled jobs and coordinates which instance has permission to run one.
+- [`@spraxium/signal`](/guide/signal-bot-runtime) lets the bot receive signed events from an external service.
+- [`@spraxium/webhook`](/guide/webhook-overview) sends messages to Discord webhooks. An alias lets you refer to a destination by a name such as `alerts`.
+- [`@spraxium/rpc`](/guide/rpc-configuration) lets a backend call a method in the bot and use its response.
+
+## Options in separate files
+
+An inline object works well for a couple of settings. When the object gets longer, you can put it in a file of its own while keeping the package name visible in `spraxium.config.ts`. That is useful when a teammate wants to find the active plugins first and only open the settings for the one they need to change.
+
+Here `schedule.config.ts` holds a time zone and a default lock duration in milliseconds. The lock duration matters when the schedule driver uses a time limit for its locks. `satisfies ScheduleConfig` asks TypeScript to check that the object has the shape expected by the package.
+
+```typescript filename="config/schedule.config.ts"
+import type { ScheduleConfig } from '@spraxium/schedule';
+
+export const scheduleOptions = {
+  timezone: 'America/Sao_Paulo',
+  defaultLockTtlMs: 60_000,
+} satisfies ScheduleConfig;
+```
+
+Import the object into the main configuration and assign it to the same package key you would have used for an inline object.
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+import { scheduleOptions } from './config/schedule.config';
+
+export default defineConfig({
+  plugins: {
+    '@spraxium/components': {},
+    '@spraxium/schedule': scheduleOptions,
+  },
+});
+```
+
+## Defaults, validation and TypeScript
+
+Use the settings object to change the defaults you care about. Spraxium merges nested settings objects, so supplying one field of an object can leave the other defaults in place. An array you provide replaces the default array. If you're adding an item to a list, provide the whole list you want to use. A setting of `undefined` leaves its default in place, and adapters supplied in code keep their methods and state.
+
+Your editor can check the options if the plugin provides their type. Run `pnpm exec spraxium plugin sync` from the bot project after installing or removing a plugin if you want to refresh the editor before starting the bot. `spraxium dev` and `spraxium build` also run the sync. With a custom TypeScript file list, include `src/spraxium-plugins.generated.d.ts` and the config file so the editor can check them together.
+
+The bot still validates its options when it starts. If a required setting is missing or a value is invalid, use the package name and field in the logger to find the entry to fix. A duplicate plugin ID also stops startup before the bot connects to Discord. Check the two packages named in the error and keep the one you meant to activate, or ask the author to correct the duplicate ID.
+
+## Migrating from 0.10
+
+Open your current config and look for the helpers you used to configure each integration. Move their options under the corresponding package names. Once those entries are in place, remove the old helper imports and any module import that was there only to activate the plugin. Keep the feature modules that house your commands, handlers, and services.
+
+Start the bot in development after moving the settings. If the logger points to a required option, open the guide for that package and check the new config entry. Once the bot starts, try one action that uses the plugin, such as pressing a button or running a job in your test server. [Local development and config loading](/guide/config-dev-loading).

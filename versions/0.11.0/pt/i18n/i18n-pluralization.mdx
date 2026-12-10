@@ -34,21 +34,23 @@ O motor de pluralização do Spraxium delega a escolha da categoria para _Intl.P
 
 As chaves de plural seguem o padrão `baseKey_category`. A base é a mesma chave que você usaria com _t()_. A categoria é um dos seis nomes do CLDR, anexada com underscore.
 
-```json filename="locales/commands/en-US.json"
+```json filename="locales/commands/en-US/items.json"
 {
-  "items_zero": "No items in your inventory",
-  "items_one": "One item in your inventory",
-  "items_other": "{{count}} items in your inventory"
+  "items": {
+    "_zero": "No items in your inventory",
+    "_one": "One item in your inventory",
+    "_other": "{{count}} items in your inventory"
+  }
 }
 ```
 
-Depois do flattening usando o nome da referência `commands`, as chaves completas ficam assim:
+Depois do flattening usando o nome da referência `commands` e o nome do arquivo `items`, as chaves completas ficam assim:
 
-- `commands.items_zero`
-- `commands.items_one`
-- `commands.items_other`
+- `commands.items._zero`
+- `commands.items._one`
+- `commands.items._other`
 
-O motor constrói a chave de busca adicionando `_` mais a categoria resolvida diretamente à base que você passou para `tp()` (as variantes plurais devem ser chaves irmãs com o sufixo `_categoria`, sem ponto extra antes do `_`).
+O motor constrói a chave de busca adicionando `_` mais a categoria resolvida à base que você passou para `tp()`.
 
 ## As seis categorias e quando cada uma se aplica
 
@@ -80,13 +82,13 @@ O motor constrói a chave de busca adicionando `_` mais a categoria resolvida di
       <TableCell>*few*</TableCell>
       <TableCell>Paucal ou plural pequeno</TableCell>
       <TableCell>
-        Russo (2–4, exceto 12–14), polonês (2–4, exceto 12–14), árabe (3–10)
+        Russo (-), polonês (2, 3, 4 sem terminar em teen), árabe (-0)
       </TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*many*</TableCell>
       <TableCell>Plural amplo ou irregular</TableCell>
-      <TableCell>Russo (0, 5–20, 25+), polonês (0, 5–21, 25+), árabe (11–99)</TableCell>
+      <TableCell>Russo (5+, 1-4), polonês (5+), árabe (1-9)</TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*other*</TableCell>
@@ -96,7 +98,7 @@ O motor constrói a chave de busca adicionando `_` mais a categoria resolvida di
   </TableBody>
 </Table>
 
-Idiomas que não têm forma dedicada para zero no CLDR (como inglês, espanhol e português) não retornam `zero` em `Intl.PluralRules` — em inglês `0` cai em `other`, enquanto em francês e português `0` cai em `one`. Se você quiser uma frase dedicada com `_zero` nesses locales, configure uma regra customizada em `pluralRules` retornando `'zero'` quando `count === 0`.
+Idiomas que não têm forma específica para zero, como a maior parte das línguas da Europa Ocidental, mapeiam zero para _other_. Isso significa que `0 items` em inglês cai em `_other`, e por isso a variante `_zero` do exemplo acima usa a frase “No items”. Se você quiser uma formulação especial para zero, precisa fornecer `_zero` explicitamente.
 
 ## Algoritmo de resolução
 
@@ -115,11 +117,10 @@ Idiomas que não têm forma dedicada para zero no CLDR (como inglês, espanhol e
     que o registry tentará encontrar ao procurar a forma plural traduzida.
   </Step>
   <Step title="Busca no locale principal">
-    Procure a chave candidata ao longo da cadeia de locales ativa (`locale` ->
-    `fallbackLocales` -> `defaultLocale`) no `LocaleRegistry`. O registry mantém
-    um *Map&lt;string, string&gt;* por locale carregado e retorna a string em
-    O(1) se a chave existir. Se a chave for encontrada aqui, a execução pula
-    direto para a interpolação.
+    Procure a chave candidata no mapa achatado do locale solicitado chamando
+    *LocaleRegistry.get(locale)*. O registry mantém um *Map&lt;string, string&gt;*
+    por locale carregado e retorna a string imediatamente se a chave existir. Se
+    a chave for encontrada aqui, a execução pula direto para a interpolação.
   </Step>
   <Step title="Fallback para a categoria _other_">
     Se a primeira busca não encontrar nada e a categoria resolvida ainda não for
@@ -142,8 +143,8 @@ Idiomas que não têm forma dedicada para zero no CLDR (como inglês, espanhol e
   </Step>
   <Step title="Interpolação de variáveis">
     Mescle o número recebido ao objeto de variáveis usando a chave `count`, para
-    que ele fique disponível como `{{count}}` na string final sem trabalho
-    extra do caller. Depois substitua cada placeholder `{{varName}}` usando os
+    que ele fique disponível como `{{ count }}` na string final sem trabalho
+    extra do caller. Depois substitua cada placeholder `{{ varName }}` usando os
     valores do objeto mesclado. A string totalmente interpolada é a que retorna
     para quem chamou *tp()* ou *tpUser()*.
   </Step>
@@ -155,21 +156,23 @@ Se você configurar `fallbackLocales`, a busca de plurais passa por cada idioma 
 
 O russo precisa de quatro entradas para ficar correto. Se você pular `_few` ou `_many`, o motor cai em `_other` nesses casos, o que pode gerar uma frase gramaticalmente errada.
 
-```json filename="locales/commands/ru.json"
+```json filename="locales/commands/ru/items.json"
 {
-  "items_one": "{{count}} предмет",
-  "items_few": "{{count}} предмета",
-  "items_many": "{{count}} предметов",
-  "items_other": "{{count}} предмета"
+  "items": {
+    "_one": "{{count}} ?@54<5B",
+    "_few": "{{count}} ?@54<5B0",
+    "_many": "{{count}} ?@54<5B>2",
+    "_other": "{{count}} ?@54<5B0"
+  }
 }
 ```
 
 ```typescript filename="test the russian plural"
-i18n.tp('commands.items', 'ru', 1); // '1 предмет'    (one)
-i18n.tp('commands.items', 'ru', 2); // '2 предмета'   (few)
-i18n.tp('commands.items', 'ru', 5); // '5 предметов'  (many)
-i18n.tp('commands.items', 'ru', 11); // '11 предметов' (many, números de 11 a 14 são sempre many em russo)
-i18n.tp('commands.items', 'ru', 21); // '21 предмет'   (one, 21 termina em 1)
+i18n.tp('commands.items', 'ru', 1); // '1 ?@54<5B'    (one)
+i18n.tp('commands.items', 'ru', 2); // '2 ?@54<5B0'   (few)
+i18n.tp('commands.items', 'ru', 5); // '5 ?@54<5B>2'  (many)
+i18n.tp('commands.items', 'ru', 11); // '11 ?@54<5B>2' (many, teen numbers are always many in Russian)
+i18n.tp('commands.items', 'ru', 21); // '21 ?@54<5B'   (one, 21 ends in 1)
 ```
 
 ## Usando pluralização em handlers
@@ -190,11 +193,13 @@ export class InventoryHandler {
     const count = await getInventoryCount(interaction.user.id);
     const locale = interaction.locale;
 
-    const message = this.i18n.tp('commands.items', locale, count);
+    const message = this.i18n.tp('commands.items', locale, count, { count });
     await interaction.reply(message);
+
   }
 }
-```
+
+````
   </Tab>
   <Tab label="Locale resolvido do usuário" language="typescript">
 ```typescript filename="inventory.handler.ts"
@@ -208,17 +213,23 @@ export class InventoryHandler {
   constructor(private readonly i18n: I18nService) {}
 
   async handle(@Ctx() interaction: ChatInputCommandInteraction): Promise<void> {
-    const userId = interaction.user.id;
+    const userId  = interaction.user.id;
     const guildId = interaction.guildId ?? undefined;
-    const count = await getInventoryCount(userId);
+    const count   = await getInventoryCount(userId);
 
-    // Resolve o locale com prioridade user > guild > default
-    const message = await this.i18n.tpUser(userId, 'commands.items', count, undefined, guildId);
+    // Resolves locale via user > guild > default priority
+    const message = await this.i18n.tpUser(
+      userId,
+      'commands.items',
+      count,
+      { count },
+      guildId,
+    );
 
     await interaction.reply(message);
   }
 }
-```
+````
 
   </Tab>
 </CodeTabs>
@@ -252,10 +263,12 @@ As regras customizadas recebem o número e devem devolver uma entre as seis cate
 
 O valor passado para _tp()_ ou _tpUser()_ já fica disponível automaticamente como `{{count}}` na string traduzida. Você não precisa enviá-lo manualmente no objeto de vars. O motor faz essa mescla sozinho para que qualquer variante plural possa referenciar a contagem sem boilerplate extra.
 
-```json filename="locales/commands/en-US.json"
+```json filename="items translation showing count use"
 {
-  "items_one": "You have one item remaining",
-  "items_other": "You have {{count}} items remaining"
+  "items": {
+    "_one": "You have one item remaining",
+    "_other": "You have {{count}} items remaining"
+  }
 }
 ```
 
@@ -269,4 +282,4 @@ i18n.tp('commands.items', 'en-US', 5, { maxCapacity: 10 });
 
 ## Próxima página
 
-Continue em [Builders de Componentes Localizados](/guide/i18n-components).
+Continue em [Builders de Componentes Localizados](/i18n-components).

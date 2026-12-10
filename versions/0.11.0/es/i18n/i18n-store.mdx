@@ -5,15 +5,6 @@ description: |
   Aprende cómo I18nStoreRegistry desacopla el registro del store de la configuración del plugin.
 order: 3
 category: i18n
-keywords:
-  - spraxium i18n store
-  - api del store en spraxium
-  - i18n guía del store
-  - i18n store bot discord
-  - i18n store typescript
-  - documentación spraxium i18n
-  - api del store i18n
-  - spraxium api del store
 ---
 
 ## Por qué las preferencias de locale necesitan un store persistente
@@ -38,15 +29,9 @@ registrado. Si no se configuró un store personalizado, el registro crea y devue
 No se lanza ningún error y no hace falta configuración para uso básico.
 
 La propiedad clave de este diseño es que el registro del store es **independiente del objeto de
-configuración del plugin**. Puedes llamar a _I18nStoreRegistry.set(yourStore)_ antes de `app.listen()` o
-dentro del hook `SpraxiumOnBoot.onBoot()` de cualquier módulo — incluso cuando `@spraxium/i18n` arranca
-antes que los módulos de la aplicación, el `I18nLifecycle` activo revincula `I18nService` automáticamente
-y ejecuta `store.init()` una vez antes del primer acceso (pasa `{ initialized: true }` si ya llamaste
-`await store.init()`).
-
-Al reemplazar un store, las operaciones nuevas usan la nueva instancia cuando está lista. El plugin
-llama al hook opcional `close()` del store anterior una vez que terminan sus lecturas y escrituras
-pendientes. Durante el apagado, el plugin limpia el registro y espera a que se cierren los stores inicializados.
+configuración del plugin**. Llamas a _I18nStoreRegistry.set(yourStore)_ en cualquier punto antes de que se ejecute el lifecycle de i18n.
+Puede ser el archivo principal de bootstrap, un hook de lifecycle personalizado o cualquier parte de la
+secuencia de arranque del bot. El registro mantiene la referencia hasta que el bot se apaga o hasta que se llama a _reset()_.
 
 ## Registrar un store personalizado
 
@@ -128,7 +113,8 @@ export class DrizzleLocaleStore implements I18nStore {
       .onConflictDoUpdate({ target: guildLocalePreferences.guildId, set: { locale } });
   }
 }
-```
+
+````
   </Tab>
   <Tab label="Prisma ORM" language="typescript">
 ```typescript filename="stores/prisma-locale.store.ts"
@@ -169,7 +155,7 @@ export class PrismaLocaleStore implements I18nStore {
     });
   }
 }
-```
+````
 
   </Tab>
   <Tab label="TypeORM" language="typescript">
@@ -224,7 +210,8 @@ export class TypeORMLocaleStore implements I18nStore {
     await this.guilds.upsert({ guildId, locale }, ['guildId']);
   }
 }
-```
+
+````
   </Tab>
 </CodeTabs>
 
@@ -261,21 +248,6 @@ export class TypeORMLocaleStore implements I18nStore {
       <TableCell>*setGuild(guildId, locale)*</TableCell>
       <TableCell>Cuando un admin ejecuta un comando de cambio de locale</TableCell>
       <TableCell>Persiste la preferencia de guild. Debe sobrescribir valores existentes.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*deleteUser?(userId)*</TableCell>
-      <TableCell>Opcional; llamado por `clearUserLocale(userId)`</TableCell>
-      <TableCell>Elimina la preferencia de locale guardada para el usuario.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*deleteGuild?(guildId)*</TableCell>
-      <TableCell>Opcional; llamado por `clearGuildLocale(guildId)`</TableCell>
-      <TableCell>Elimina la preferencia de locale guardada para la guild.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*close?()*</TableCell>
-      <TableCell>Opcional; llamado al apagarse por `I18nLifecycle.onShutdown()`</TableCell>
-      <TableCell>Libera conexiones o limpia recursos del store.</TableCell>
     </TableRow>
   </TableBody>
 </Table>
@@ -316,10 +288,10 @@ export class LocaleHandler {
       { locale },
     );
 
-    await interaction.reply({ content: confirmation, flags: 'Ephemeral' });
+    await interaction.reply({ content: confirmation, ephemeral: true });
   }
 }
-```
+````
 
 _I18nService.setUserLocale()_ delega directamente en _store.setUser()_. La siguiente llamada a _tUser()_
 de este usuario resolverá al nuevo locale. No hay caché que invalidar porque la cadena de
@@ -342,7 +314,8 @@ beforeEach(() => {
 afterEach(() => {
   I18nStoreRegistry.reset();
 });
-```
+
+````
   </Tab>
   <Tab label="Jest" language="typescript">
 ```typescript filename="test/i18n.test.ts"
@@ -355,7 +328,7 @@ beforeEach(() => {
 afterEach(() => {
   I18nStoreRegistry.reset();
 });
-```
+````
 
   </Tab>
   <Tab label="Spy test" language="typescript">

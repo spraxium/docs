@@ -5,22 +5,13 @@ description: |
   Las funciones buildLocalized* resuelven keys i18n declaradas dentro de decorators de componentes sin llamadas manuales a t() en handlers.
 order: 5
 category: i18n
-keywords:
-  - spraxium i18n components
-  - builders de componentes localizados en spraxium
-  - i18n guía de componentes
-  - i18n componentes bot discord
-  - i18n componentes typescript
-  - documentación spraxium i18n
-  - builders de componentes localizados i18n
-  - spraxium builders de componentes localizados
 ---
 
 ## Por qué existen los builders localizados
 
 Cuando defines componentes con decorators como _@Button_, _@StringSelect_ o _@ModalComponent_, el texto visible suele vivir en metadatos del decorator: labels, placeholders, descripciones de opción, títulos y nombres de campos. En un bot de un solo idioma eso basta. En un bot localizado, eso se vuelve repetitivo muy rápido, porque de otro modo cada handler tendría que resolver manualmente las mismas strings antes de enviar el componente.
 
-Los builders localizados eliminan esa repetición. Leen los metadatos _i18n_ declarados en la clase del componente, resuelven cada key mediante _LocaleRegistry_ (siguiendo `locale` -> `fallbackLocales` -> `defaultLocale`) y devuelven un builder de discord.js listo para enviar. El handler se mantiene centrado en el flujo de interacción en lugar de en la plomería de traducción.
+Los builders localizados eliminan esa repetición. Leen los metadatos _i18n_ declarados en la clase del componente, resuelven cada key para el locale solicitado mediante _I18nService_ y devuelven un builder de discord.js listo para enviar. El handler se mantiene centrado en el flujo de interacción en lugar de en la plomería de traducción.
 
 El flujo habitual es simple:
 
@@ -84,7 +75,8 @@ Usa _buildLocalizedButton_ cuando lo único que necesita tu handler es una actio
 
 ```typescript filename="src/commands/actions-command.handler.ts"
 import { Ctx, SlashCommandHandler } from '@spraxium/common';
-import { I18nService, buildLocalizedButton } from '@spraxium/i18n';
+import { buildLocalizedButton } from '@spraxium/i18n';
+import type { I18nService } from '@spraxium/i18n';
 import type { ChatInputCommandInteraction } from 'discord.js';
 import { ActionsCommand } from '../commands/actions.command';
 import { ConfirmButton } from '../components/confirm-button.component';
@@ -103,7 +95,7 @@ export class ActionsCommandHandler {
 }
 ```
 
-**Firma:** `buildLocalizedButton(options): ActionRowBuilder<ButtonBuilder>`
+**Signature:** `buildLocalizedButton(options): ActionRowBuilder<ButtonBuilder>`
 
 <Table>
   <TableHead>
@@ -116,18 +108,13 @@ export class ActionsCommandHandler {
   <TableBody>
     <TableRow>
       <TableCell>*input*</TableCell>
-      <TableCell>Class o Class[]</TableCell>
+      <TableCell>Class or Class[]</TableCell>
       <TableCell>Una clase de botón o un array de clases de botón para colocar en la fila.</TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*locale*</TableCell>
       <TableCell>string</TableCell>
-      <TableCell>Locale objetivo, como pt-BR. Hace fallback por `fallbackLocales`, `defaultLocale` y luego al label estático del decorator.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*context*</TableCell>
-      <TableCell>SpraxiumContext&lt;unknown&gt;</TableCell>
-      <TableCell>Contexto de flujo opcional codificado en el `customId` de botones que no son enlace (`~ctx:&lt;id&gt;`).</TableCell>
+      <TableCell>Locale objetivo, como pt-BR. Si falta una key, se usa el label estático del decorator.</TableCell>
     </TableRow>
   </TableBody>
 </Table>
@@ -136,11 +123,12 @@ Si ya tienes lógica de renderizado de botones específica de runtime, sigue usa
 
 ## buildLocalizedSelect
 
-Usa _buildLocalizedSelect_ para menús select (`@StringSelect`, `@UserSelect`, `@RoleSelect`, `@MentionableSelect`, `@ChannelSelect`) cuyo placeholder, labels de opción y descripciones de opción provienen de archivos de traducción. La función es async porque `@StringSelect` puede resolver opciones mediante un callback asíncrono `dynamicOptions(data)`.
+Usa _buildLocalizedSelect_ para string selects cuyo placeholder, labels de opción y descripciones de opción provienen de archivos de traducción. La función es async porque los metadatos del select pueden requerir resolución asíncrona de locale.
 
 ```typescript filename="src/commands/topic-command.handler.ts"
 import { Ctx, SlashCommandHandler } from '@spraxium/common';
-import { I18nService, buildLocalizedSelect } from '@spraxium/i18n';
+import { buildLocalizedSelect } from '@spraxium/i18n';
+import type { I18nService } from '@spraxium/i18n';
 import type { ChatInputCommandInteraction } from 'discord.js';
 import { TopicCommand } from '../commands/topic.command';
 import { TopicSelect } from '../components/topic-select.component';
@@ -158,7 +146,7 @@ export class TopicCommandHandler {
 }
 ```
 
-**Firma:** `buildLocalizedSelect(options): Promise<ActionRowBuilder<AnySelectBuilder>>`
+**Signature:** `buildLocalizedSelect(options): Promise<ActionRowBuilder<AnySelectBuilder>>`
 
 <Table>
   <TableHead>
@@ -172,22 +160,12 @@ export class TopicCommandHandler {
     <TableRow>
       <TableCell>*selectClass*</TableCell>
       <TableCell>Class</TableCell>
-      <TableCell>La clase de componente decorada con un decorator de select (`@StringSelect`, `@UserSelect`, etc.).</TableCell>
+      <TableCell>La clase de componente decorada con _@StringSelect_.</TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*locale*</TableCell>
       <TableCell>string</TableCell>
       <TableCell>El locale cuyo placeholder y textos de opción deben resolverse.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*data*</TableCell>
-      <TableCell>unknown</TableCell>
-      <TableCell>Datos opcionales de runtime enviados a `dynamicOptions(data)` cuando existe.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*context*</TableCell>
-      <TableCell>SpraxiumContext&lt;unknown&gt;</TableCell>
-      <TableCell>Contexto de flujo opcional codificado en el `customId` del select (`~ctx:&lt;id&gt;`).</TableCell>
     </TableRow>
   </TableBody>
 </Table>
@@ -200,7 +178,8 @@ Usa _buildLocalizedModal_ cuando la estructura del modal es fija pero el título
 
 ```typescript filename="src/commands/feedback-command.handler.ts"
 import { Ctx, SlashCommandHandler } from '@spraxium/common';
-import { I18nService, buildLocalizedModal } from '@spraxium/i18n';
+import { buildLocalizedModal } from '@spraxium/i18n';
+import type { I18nService } from '@spraxium/i18n';
 import type { ChatInputCommandInteraction } from 'discord.js';
 import { FeedbackCommand } from '../commands/feedback.command';
 import { FeedbackModal } from '../components/feedback-modal.component';
@@ -216,7 +195,7 @@ export class FeedbackCommandHandler {
 }
 ```
 
-**Firma:** `buildLocalizedModal(options): ModalBuilder`
+**Signature:** `buildLocalizedModal(options): ModalBuilder`
 
 <Table>
   <TableHead>
@@ -235,17 +214,7 @@ export class FeedbackCommandHandler {
     <TableRow>
       <TableCell>*locale*</TableCell>
       <TableCell>string</TableCell>
-      <TableCell>El locale usado para resolver título, labels, descripciones, placeholders y opciones del modal.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*data*</TableCell>
-      <TableCell>Record&lt;string, unknown&gt;</TableCell>
-      <TableCell>Datos opcionales de runtime enviados a `@ModalDynamic` y predicados `@ModalWhen`.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*cachedValues*</TableCell>
-      <TableCell>Record&lt;string, string&gt;</TableCell>
-      <TableCell>Valores prellenados opcionales provenientes de `ModalFieldCache` tras un error de validación.</TableCell>
+      <TableCell>El locale usado para resolver título, labels y placeholders del modal.</TableCell>
     </TableRow>
   </TableBody>
 </Table>
@@ -254,33 +223,28 @@ Esto mantiene los handlers especialmente limpios en flujos de feedback, formular
 
 ## buildLocalizedEmbed
 
-Usa _buildLocalizedEmbed_ cuando la forma del embed es estable y los textos estáticos (título, descripción estática, nombre de autor, texto del pie de página y nombres/valores estáticos de fields) deben traducirse por locale. El parámetro `data` se pasa directamente a funciones fábrica dinámicas como `(d) => d.guilds` (no realiza interpolación de `{{...}}`).
+Usa _buildLocalizedEmbed_ cuando la forma del embed es estable y solo cambia el texto visible por locale o por datos de plantilla. Resuelve título, descripción, nombres de fields y valores de fields en tiempo de llamada, y luego interpola cualquier variable suministrada por _data_.
 
 ```typescript filename="src/components/stats-embed.component.ts"
 import { Embed, EmbedField } from '@spraxium/components';
-
-interface StatsData {
-  guilds: string;
-}
 
 @Embed({
   color: 0x5865f2,
   i18n: { title: 'embeds.stats.title' },
 })
-export class StatsEmbed {
-  @EmbedField<StatsData>({
-    name: 'Guilds',
-    value: (d) => d.guilds,
-    inline: true,
-    i18n: { name: 'embeds.stats.fields.guilds' },
-  })
-  guilds!: never;
-}
+@EmbedField({
+  name: 'Guilds',
+  value: '{{guilds}}',
+  inline: true,
+  i18n: { name: 'embeds.stats.fields.guilds' },
+})
+export class StatsEmbed {}
 ```
 
 ```typescript filename="src/commands/stats-command.handler.ts"
 import { Ctx, SlashCommandHandler } from '@spraxium/common';
-import { I18nService, buildLocalizedEmbed } from '@spraxium/i18n';
+import { buildLocalizedEmbed } from '@spraxium/i18n';
+import type { I18nService } from '@spraxium/i18n';
 import type { ChatInputCommandInteraction } from 'discord.js';
 import { StatsCommand } from '../commands/stats.command';
 import { StatsEmbed } from '../components/stats-embed.component';
@@ -302,7 +266,7 @@ export class StatsCommandHandler {
 }
 ```
 
-**Firma:** `buildLocalizedEmbed(options): EmbedBuilder`
+**Signature:** `buildLocalizedEmbed(options): EmbedBuilder`
 
 <Table>
   <TableHead>
@@ -321,12 +285,12 @@ export class StatsCommandHandler {
     <TableRow>
       <TableCell>*locale*</TableCell>
       <TableCell>string</TableCell>
-      <TableCell>El locale usado para resolver título, descripción estática, autor, pie y texto de fields.</TableCell>
+      <TableCell>El locale usado para resolver título, descripción y texto de fields.</TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*data*</TableCell>
-      <TableCell>unknown</TableCell>
-      <TableCell>Datos opcionales de runtime enviados a fábricas dinámicas y predicados `@EmbedWhen`.</TableCell>
+      <TableCell>Record&lt;string, string&gt;</TableCell>
+      <TableCell>Variables opcionales para llenar placeholders como {{guilds}} o {{username}}.</TableCell>
     </TableRow>
   </TableBody>
 </Table>
@@ -335,12 +299,13 @@ Es especialmente útil para tarjetas de estado, dashboards y embeds de resumen d
 
 ## buildLocalizedV2
 
-Usa _buildLocalizedV2_ cuando tu UI está construida con contenedores V2 y quieres el mismo flujo guiado por locale que usan los demás builders. Resuelve keys _i18n_ en hijos estáticos `textDisplay` y `section`, así como botones y selects estáticos dentro de `@V2Section` y `@V2Row`, y luego delega el render asíncronamente en _V2Service.build()_.
+Usa _buildLocalizedV2_ cuando tu UI está construida con contenedores V2 y quieres el mismo flujo guiado por locale que usan los demás builders. Resuelve keys _i18n_ en bloques de texto, secciones y componentes embebidos, y luego delega el render en _V2Service_.
 
 ```typescript filename="src/commands/profile-command.handler.ts"
 import { Ctx, SlashCommandHandler } from '@spraxium/common';
-import { V2Service } from '@spraxium/components';
-import { I18nService, buildLocalizedV2 } from '@spraxium/i18n';
+import type { V2Service } from '@spraxium/components';
+import { buildLocalizedV2 } from '@spraxium/i18n';
+import type { I18nService } from '@spraxium/i18n';
 import { MessageFlags, type ChatInputCommandInteraction } from 'discord.js';
 import { ProfileCommand } from '../commands/profile.command';
 import { ProfileContainer } from '../schemas/profile.container';
@@ -356,7 +321,7 @@ export class ProfileCommandHandler {
     const locale = await this.i18n.getUserLocale(interaction.user.id);
     const data = { username: interaction.user.username };
 
-    const reply = await buildLocalizedV2({
+    const reply = buildLocalizedV2({
       containerClass: ProfileContainer,
       locale,
       v2Service: this.v2,
@@ -368,9 +333,7 @@ export class ProfileCommandHandler {
 }
 ```
 
-**Firma:** `buildLocalizedV2(options): Promise<V2ReplyPayload>`
-
-Si usabas la firma síncrona, añade `await` a las llamadas de `buildLocalizedV2()` antes de pasar el payload a Discord.
+**Signature:** `buildLocalizedV2(options): V2ReplyPayload`
 
 <Table>
   <TableHead>
@@ -398,13 +361,8 @@ Si usabas la firma síncrona, añade `await` a las llamadas de `buildLocalizedV2
     </TableRow>
     <TableRow>
       <TableCell>*data*</TableCell>
-      <TableCell>unknown</TableCell>
-      <TableCell>Datos opcionales de runtime enviados a fábricas dinámicas de hijos y predicados `@V2When`.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*context*</TableCell>
-      <TableCell>SpraxiumContext&lt;unknown&gt;</TableCell>
-      <TableCell>Contexto de flujo opcional reenviado a `v2Service.build()`.</TableCell>
+      <TableCell>Record&lt;string, string&gt;</TableCell>
+      <TableCell>Variables opcionales para interpolación de placeholders dentro de strings localizadas.</TableCell>
     </TableRow>
   </TableBody>
 </Table>
@@ -431,9 +389,9 @@ Recurre a este builder cuando quieras que un esquema V2 sirva para múltiples lo
     </TableRow>
     <TableRow>
       <TableCell>*buildLocalizedSelect*</TableCell>
-      <TableCell>Promise&lt;ActionRowBuilder&lt;AnySelectBuilder&gt;&gt;</TableCell>
+      <TableCell>ActionRowBuilder&lt;AnySelectBuilder&gt;</TableCell>
       <TableCell>Sí</TableCell>
-      <TableCell>Menús select localizados con opciones estáticas o `dynamicOptions`.</TableCell>
+      <TableCell>String select menus localizados con metadatos de opciones estáticos.</TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*buildLocalizedModal*</TableCell>
@@ -445,12 +403,12 @@ Recurre a este builder cuando quieras que un esquema V2 sirva para múltiples lo
       <TableCell>*buildLocalizedEmbed*</TableCell>
       <TableCell>EmbedBuilder</TableCell>
       <TableCell>No</TableCell>
-      <TableCell>Layouts de embed reutilizables con textos estáticos traducidos y fábricas dinámicas.</TableCell>
+      <TableCell>Layouts de embed reutilizables con texto traducido y valores interpolados.</TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*buildLocalizedV2*</TableCell>
-      <TableCell>Promise&lt;V2ReplyPayload&gt;</TableCell>
-      <TableCell>Sí</TableCell>
+      <TableCell>V2ReplyPayload</TableCell>
+      <TableCell>No</TableCell>
       <TableCell>Contenedores V2 y payloads de respuesta localizados.</TableCell>
     </TableRow>
   </TableBody>

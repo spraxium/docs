@@ -2,7 +2,7 @@
 name: spraxium-presence
 description: "Configure startup presence and rotate activities on a running Discord bot. Use for status, placeholders, and shard overrides."
 metadata:
-  framework-version: "0.11.0"
+  framework-version: "0.12.0"
 ---
 
 # Presence and activities

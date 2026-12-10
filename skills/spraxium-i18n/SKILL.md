@@ -2,7 +2,7 @@
 name: spraxium-i18n
 description: "Translate commands and messages with @spraxium/i18n. Use for locale files, interpolation, plural rules, component labels, and preference storage."
 metadata:
-  framework-version: "0.11.0"
+  framework-version: "0.12.0"
 ---
 
 # Translations and locale preferences

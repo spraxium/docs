@@ -2,7 +2,7 @@
 name: spraxium-rpc
 description: "Add a typed Spraxium RPC operation and call it from a backend. Use for new bot-to-backend integrations, gateway settings and handler troubleshooting."
 metadata:
-  framework-version: "0.11.0"
+  framework-version: "0.12.0"
 ---
 
 # Connect a backend to the bot

@@ -1,0 +1,145 @@
+---
+title: Configuration Overview
+description: |
+  spraxium.config.ts is the single file that governs all runtime behavior in a Spraxium project.
+  Learn how defineConfig works, when to use the callback form, and how the framework loads your config at startup.
+order: 1
+category: Configuration
+keywords:
+  - spraxium configuration layers
+  - configuration overview in spraxium
+  - configuration configuration layers guide
+  - configuration layers discord bot
+  - configuration layers typescript
+  - spraxium configuration documentation
+  - configuration overview configuration
+  - spraxium configuration overview
+---
+
+## The config file
+
+Every Spraxium project has a `spraxium.config.ts` file at its root. This file is the single source of truth for all runtime behavior: which plugins are active, how commands match, how errors are presented, and how the local dev watcher behaves. The framework reads it once at startup and stores the result as an immutable snapshot before any module begins running.
+
+You write the file using the _defineConfig_ helper exported from `@spraxium/core`. It accepts either a plain object or a callback that receives a _ConfigEnv_ argument. Both forms produce a valid config, but the callback form is recommended whenever options need to differ between environments, as it makes all branching explicit in one place.
+
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig((env) => ({
+  debug: env.isNeutral,
+
+  plugins: {
+    '@spraxium/schedule': { timezone: 'America/Sao_Paulo', disableAll: false },
+  },
+
+  dev: {
+    entrypoint: 'src/main.ts',
+    debounce: 500,
+  },
+}));
+```
+
+## Callback vs object form
+
+The callback form receives a _ConfigEnv_ object built from a single read of `NODE_ENV` at startup. It exposes _isDev_, _isNeutral_, and _isProd_ so you can branch on environment without checking raw strings. The object form is suitable for projects where configuration is identical in all environments.
+
+<CodeTabs>
+  <Tab label="Callback" language="typescript">
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig((env) => ({
+  debug: env.isNeutral,
+  logger: {
+    maskTokens: true,
+    commandLogging: env.isDev
+  }
+}));
+```
+  </Tab>
+  <Tab label="Object" language="typescript">
+```typescript filename="spraxium.config.ts"
+import { defineConfig } from '@spraxium/core';
+
+export default defineConfig({
+  debug: false,
+  logger: {
+    maskTokens: true
+  }
+});
+```
+  </Tab>
+</CodeTabs>
+
+The _ConfigEnv_ flags resolve from `NODE_ENV` as follows.
+
+<Table>
+  <TableHead>
+    <TableRow>
+      <TableCell header>NODE_ENV</TableCell>
+      <TableCell header>Active flag</TableCell>
+    </TableRow>
+  </TableHead>
+  <TableBody>
+    <TableRow>
+      <TableCell>*production*</TableCell>
+      <TableCell>*isProd = true*</TableCell>
+    </TableRow>
+    <TableRow>
+      <TableCell>*neutral*, *staging*, or *test*</TableCell>
+      <TableCell>*isNeutral = true*</TableCell>
+    </TableRow>
+    <TableRow>
+      <TableCell>Any other value</TableCell>
+      <TableCell>*isDev = true*</TableCell>
+    </TableRow>
+  </TableBody>
+</Table>
+
+## Startup sequence
+
+The framework completes these steps before any application module runs.
+
+<Steps>
+  <Step title="Config file discovery">
+    The framework scans the project root for `spraxium.config.ts`, then
+    `spraxium.config.js`, then `spraxium.config.mjs`. In production mode,
+    compiled artifacts in `dist/` and `.spraxium/dist/` are checked first. The
+    first file that exists on disk wins, and the search stops immediately.
+  </Step>
+  <Step title="Environment resolution and evaluation">
+    `NODE_ENV` is read once and mapped to a *ConfigEnv* object. If your export
+    is a function, it is called with this object and the return value is used.
+    If it is a plain object, it is used directly. The result is stored as an
+    immutable singleton for the rest of the process lifetime.
+  </Step>
+  <Step title="Module and plugin initialization">
+    Spraxium resolves the configured package names, validates their options and installs
+    their modules. A plugin provider receives its options through the application container.
+  </Step>
+</Steps>
+
+<Callout tone="info" title="No config file is not an error">
+  If no config file is found at startup, the framework continues with all
+  defaults applied and logs a debug message. This is the expected state during
+  initial project setup, before the config file is created.
+</Callout>
+
+## One concern per block
+
+Each top-level field controls one part of the bot. Put plugin options under the packages in `plugins`. Use `prefix` for text command matching, `slash` for slash publication, and `exceptions` for error replies. Keep a separate file for any block that grows large enough to deserve its own review.
+
+<FolderStructure title="Recommended organization for larger projects">
+  <Folder name="config" open>
+    <File name="i18n.config.ts" comment="I18n plugin options" />
+    <File name="logger.config.ts" comment="Logger options" />
+  </Folder>
+  <File
+    name="spraxium.config.ts"
+    comment="Imports and composes all config fragments"
+  />
+</FolderStructure>
+
+## Next page
+
+[Core Fields](/guide/config-core-fields)

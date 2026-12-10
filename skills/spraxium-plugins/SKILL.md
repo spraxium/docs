@@ -2,7 +2,7 @@
 name: spraxium-plugins
 description: "Install and configure first-party Spraxium plugins. Use when activating packages and configuring their options for components, translations, scheduling, signals, webhooks, or RPC."
 metadata:
-  framework-version: "0.11.0"
+  framework-version: "0.12.0"
 ---
 
 # First-party plugins

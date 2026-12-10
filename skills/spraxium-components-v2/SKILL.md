@@ -2,7 +2,7 @@
 name: spraxium-components-v2
 description: "Build Discord Components V2 containers, text and actions with Spraxium. Use when changing a V2 layout or a reply carrying the V2 flag."
 metadata:
-  framework-version: "0.11.0"
+  framework-version: "0.12.0"
 ---
 
 # Components V2

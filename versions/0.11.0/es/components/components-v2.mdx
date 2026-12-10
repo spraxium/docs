@@ -295,7 +295,7 @@ export class GreetHandler {
     <TableRow>
       <TableCell>*@V2When(predicate)*</TableCell>
       <TableCell>Condición</TableCell>
-      <TableCell>Puede aplicarse arriba o debajo del decorator del hijo. Cuando el predicado devuelve false, el hijo se omite del contenedor renderizado.</TableCell>
+      <TableCell>Se aplica *después* del decorator del hijo. Cuando el predicado devuelve false, el hijo se omite del contenedor renderizado.</TableCell>
     </TableRow>
   </TableBody>
 </Table>
@@ -387,7 +387,7 @@ export class LeaderboardHandler {
 
 ## Renderizado condicional con @V2When
 
-_@V2When_ incluye un hijo de forma condicional en función de los datos de runtime. Almacena la condición en metadatos propios, por lo que puede aplicarse tanto arriba como debajo del decorator del hijo. Cuando el predicado devuelve `false` para ese conjunto de datos, el hijo se elimina del contenedor por completo, no solo se renderiza vacío.
+_@V2When_ incluye un hijo de forma condicional en función de los datos de runtime. Se aplica como un decorator adicional *debajo* del decorator del hijo, es decir, se ejecuta al final y agrega una guarda a la definición existente. Cuando el predicado devuelve `false` para ese conjunto de datos, el hijo se elimina del contenedor por completo, no solo se renderiza vacío.
 
 _@V2When_ es apilable. Puedes tener varios hijos diferentes en el mismo contenedor, cada uno con su propia condición. El orden registrado para los elementos se mantiene, independientemente de cuáles hijos terminen filtrados.
 
@@ -478,7 +478,7 @@ import { LinkButton, V2Container, V2Section, V2Text, desc } from '@spraxium/comp
 
 @LinkButton({
   label: 'View Docs',
-  url: 'https://spraxium.com/en/guide',
+  url: 'https://spraxium.dev/guide',
   emoji: '📖',
 })
 export class DocsLinkButton {}
@@ -664,9 +664,9 @@ await interaction.reply({
 
 Si necesitas actualizar un mensaje V2 ya existente, usa _interaction.editReply()_ o pasa el payload directamente a _message.edit()_. La flag es necesaria tanto en el envío inicial como en las ediciones posteriores, porque Discord identifica un mensaje V2 justamente por la presencia de esa flag.
 
-## Sistema dinámico y guía de migración
+## Sistema dinámico de la 0.2.0 y guía de migración
 
-El ecosistema V2 va más allá de la composición visual y ofrece un modelo completo para
+En la 0.2.0, el ecosistema V2 fue más allá de la composición visual y ganó un modelo completo para
 interacciones dinámicas con botones y selects. La idea central es que los datos de runtime pasan a
 viajar con cada elemento interactivo por referencia de payload. Con eso, el handler recibe objetos
 tipados de dominio directamente, sin depender de serialización manual en custom IDs.
@@ -780,7 +780,7 @@ export class TicketCategorySelectHandler {
 
 ### Qué son exactamente payload y payload ref
 
-En el sistema dinámico, **payload** es el dato de dominio original usado para renderizar el
+En el sistema dinámico de la 0.2.0, **payload** es el dato de dominio original usado para renderizar el
 componente interactivo. En lugar de serializar todo en el `customId`, Spraxium guarda ese dato en el
 store de contexto y coloca en el `customId` solo una referencia corta en formato `~p:<id>`.
 
@@ -823,7 +823,7 @@ export class BuyButtonHandler {
   ): Promise<void> {
     await this.auditPurchaseAttempt(ref.id, product.id);
 
-    // One-shot: future clicks with this payload return as expired.
+    // One-shot: cliques futuros com o mesmo payload voltam como expirado.
     await ref.consume();
 
     await interaction.reply({
@@ -860,7 +860,7 @@ Regla práctica: usa payload para identificar **el ítem de la acción** y conte
 
 ### Cuándo usar build asíncrono o síncrono
 
-`build()` y `buildReply()` son asíncronos por defecto porque un esquema V2 puede contener
+En la 0.2.0, `build()` y `buildReply()` son asíncronos por defecto porque un esquema V2 puede contener
 hijos que requieren resolución asíncrona, como:
 
 - `@V2DynamicRow` usando expansión por `dynamic:`.
@@ -871,7 +871,7 @@ Usa `buildSync()` o `buildReplySync()` solo cuando tu contenedor sea totalmente 
 esquema tiene hijos que requieren async, la ruta sync lanza error de forma intencional para evitar
 diseño inconsistente en runtime.
 
-### Checklist rápido de migración
+### Checklist rápido de migración (pre-0.2.0 -> 0.2.0)
 
 1. Añade `await` en `this.v2.build(...)` y `this.v2.buildReply(...)`.
 2. Mantén `buildReplySync()` solo en contenedores estáticos sin dynamic rows/selects.

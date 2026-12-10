@@ -38,14 +38,9 @@ was registered. If no custom store has been set, the registry creates and return
 instance automatically. No error is thrown and no configuration is required for basic usage.
 
 The key property of this design is that store registration is **independent of the plugin config
-object**. You can call _I18nStoreRegistry.set(yourStore)_ before `app.listen()` or inside any module's
-`SpraxiumOnBoot.onBoot()` hook — even when `@spraxium/i18n` boots before application modules, the active
-`I18nLifecycle` rebinds `I18nService` automatically and calls `store.init()` once before first access
-(pass `{ initialized: true }` if you already awaited `init()`).
-
-After a replacement, new requests use the new store once it is ready. The plugin calls the previous
-store's optional `close()` hook after its pending reads and writes finish. On shutdown, the plugin
-clears the registration and waits for the initialized stores to close.
+object**. You call _I18nStoreRegistry.set(yourStore)_ at any point before the i18n lifecycle runs.
+This can be the main bootstrap file, a custom lifecycle hook, or anywhere else in your bot's startup
+sequence. The registry holds the reference until the bot shuts down or until _reset()_ is called.
 
 ## Registering a custom store
 
@@ -127,7 +122,8 @@ export class DrizzleLocaleStore implements I18nStore {
       .onConflictDoUpdate({ target: guildLocalePreferences.guildId, set: { locale } });
   }
 }
-```
+
+````
   </Tab>
   <Tab label="Prisma ORM" language="typescript">
 ```typescript filename="stores/prisma-locale.store.ts"
@@ -168,7 +164,7 @@ export class PrismaLocaleStore implements I18nStore {
     });
   }
 }
-```
+````
 
   </Tab>
   <Tab label="TypeORM" language="typescript">
@@ -223,7 +219,8 @@ export class TypeORMLocaleStore implements I18nStore {
     await this.guilds.upsert({ guildId, locale }, ['guildId']);
   }
 }
-```
+
+````
   </Tab>
 </CodeTabs>
 
@@ -260,21 +257,6 @@ export class TypeORMLocaleStore implements I18nStore {
       <TableCell>*setGuild(guildId, locale)*</TableCell>
       <TableCell>When an admin runs a locale-change command</TableCell>
       <TableCell>Persist the guild preference. Must overwrite existing values.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*deleteUser?(userId)*</TableCell>
-      <TableCell>Optional; called by `clearUserLocale(userId)`</TableCell>
-      <TableCell>Remove a stored user locale preference.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*deleteGuild?(guildId)*</TableCell>
-      <TableCell>Optional; called by `clearGuildLocale(guildId)`</TableCell>
-      <TableCell>Remove a stored guild locale preference.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*close?()*</TableCell>
-      <TableCell>Optional; called during shutdown by `I18nLifecycle.onShutdown()`</TableCell>
-      <TableCell>Release connections or clean up resources.</TableCell>
     </TableRow>
   </TableBody>
 </Table>
@@ -318,7 +300,7 @@ export class LocaleHandler {
     await interaction.reply({ content: confirmation, flags: 'Ephemeral' });
   }
 }
-```
+````
 
 _I18nService.setUserLocale()_ delegates directly to _store.setUser()_. The next call to _tUser()_
 from this user will resolve to the new locale. There is no cache to invalidate because the priority
@@ -341,7 +323,8 @@ beforeEach(() => {
 afterEach(() => {
   I18nStoreRegistry.reset();
 });
-```
+
+````
   </Tab>
   <Tab label="Jest" language="typescript">
 ```typescript filename="test/i18n.test.ts"
@@ -354,7 +337,7 @@ beforeEach(() => {
 afterEach(() => {
   I18nStoreRegistry.reset();
 });
-```
+````
 
   </Tab>
   <Tab label="Spy test" language="typescript">
@@ -386,3 +369,4 @@ afterEach(() => {
 ## Next page
 
 Continue with [Pluralization](/guide/i18n-pluralization).
+```

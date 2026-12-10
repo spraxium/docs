@@ -151,13 +151,7 @@ The _@ContextMenuCommand_ config accepts several optional fields beyond _name_ a
       <TableCell>*guild*</TableCell>
       <TableCell>*string*</TableCell>
       <TableCell>No</TableCell>
-      <TableCell>Valid 64-bit Discord snowflake string that pins the command to a single guild, overriding *slash.guilds*. Mutually exclusive with *scope*.</TableCell>
-    </TableRow>
-    <TableRow>
-      <TableCell>*scope*</TableCell>
-      <TableCell>*'global'*</TableCell>
-      <TableCell>No</TableCell>
-      <TableCell>Forces global registration even when *slash.guilds* is configured. Mutually exclusive with *guild*.</TableCell>
+      <TableCell>Register as a guild command instead of globally. Propagates immediately with no Discord approval delay. Useful for testing.</TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*defaultMemberPermissions*</TableCell>
@@ -169,7 +163,7 @@ The _@ContextMenuCommand_ config accepts several optional fields beyond _name_ a
       <TableCell>*dmPermission*</TableCell>
       <TableCell>*boolean*</TableCell>
       <TableCell>No</TableCell>
-      <TableCell>Whether the command is available in DMs. Defaults to *true* and applies only when the command's effective publication destination is global.</TableCell>
+      <TableCell>Whether the command is available in DMs. Defaults to *true*.</TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*nsfw*</TableCell>
@@ -179,175 +173,6 @@ The _@ContextMenuCommand_ config accepts several optional fields beyond _name_ a
     </TableRow>
   </TableBody>
 </Table>
-
-## Publication scope, test guilds, and filtering
-
-Context menu commands share the same publication plan as slash commands (`slash` in `spraxium.config.ts`). Instead of editing every decorator when switching between a local test server and production, Spraxium resolves each command's destination from a clear priority order before issuing any Discord REST request.
-
-<DropdownGroup>
-  <Dropdown title="Global default (when slash.guilds is omitted)">
-    If neither `slash.guilds` nor `guild` is set, the context menu command is
-    registered globally. Global commands support *dmPermission* and apply across
-    every server where the bot is installed, though Discord may take up to an
-    hour to propagate changes.
-  </Dropdown>
-  <Dropdown title="Inheriting slash.guilds from spraxium.config.ts">
-    When `slash.guilds` is configured (as a single guild ID string, a
-    comma-separated string, or an array of guild IDs and per-guild filter
-    objects), every `@ContextMenuCommand` without an explicit `guild` or `scope`
-    publishes to those guilds instead of globally. Spraxium does not send a
-    global `PUT` when no command targets the global scope. Every guild ID must
-    be a valid 64-bit Discord snowflake string (up to `18446744073709551615`).
-  </Dropdown>
-  <Dropdown title="Explicit guild on @ContextMenuCommand">
-    Setting `guild` on the decorator pins that menu to that single guild, even
-    when `slash.guilds` lists other servers. If a filter later removes all
-    eligible commands from that declared guild, Spraxium keeps the guild
-    destination in the plan and sends the remaining eligible commands (or an
-    empty payload `[]`) for that guild so obsolete menus are cleared from
-    Discord without touching other scopes.
-  </Dropdown>
-  <Dropdown title="Explicit scope: 'global'">
-    Setting `scope: 'global'` forces the command into Discord's global registry
-    even when `slash.guilds` is configured. Use this when testing most commands
-    in a staging guild while keeping selected menus globally available.
-  </Dropdown>
-  <Dropdown title="Why guild and scope are mutually exclusive">
-    `guild` pins a command to one specific Discord server, while
-    `scope: 'global'` forces registration in the global application registry.
-    Combining both on the same `@ContextMenuCommand` is contradictory, so
-    Spraxium rejects the configuration with an explicit error before making any
-    REST call.
-  </Dropdown>
-</DropdownGroup>
-
-<CodeTabs>
-  <Tab label="Decorator scopes" language="typescript">
-```typescript filename="src/modules/moderation/commands/context-menus.command.ts"
-import { ContextMenuCommand } from '@spraxium/common';
-
-// Inherits slash.guilds when configured; otherwise publishes globally
-@ContextMenuCommand({ name: 'Inspect User', type: 'user' })
-export class InspectUserCommand {}
-
-// Pinned to a single staff guild regardless of slash.guilds
-@ContextMenuCommand({
-  name: 'Staff Audit',
-  type: 'message',
-  guild: '123456789012345678',
-})
-export class StaffAuditCommand {}
-
-// Stays global even when slash.guilds is active in development
-@ContextMenuCommand({
-  name: 'Quote Message',
-  type: 'message',
-  scope: 'global',
-  dmPermission: true,
-})
-export class QuoteMessageCommand {}
-```
-  </Tab>
-  <Tab label="spraxium.config.ts filters" language="typescript">
-```typescript filename="spraxium.config.ts"
-import { defineConfig } from '@spraxium/core';
-import { PingCommand } from './src/modules/general/commands/ping.command';
-import { InspectUserCommand } from './src/modules/moderation/commands/inspect-user.command';
-import { StaffAuditCommand } from './src/modules/moderation/commands/staff-audit.command';
-
-export default defineConfig((env) => ({
-  slash: env.isDev
-    ? {
-        guilds: [
-          '123456789012345678',
-          {
-            id: '223456789012345678',
-            include: [PingCommand, InspectUserCommand],
-          },
-        ],
-        include: ['src/modules/moderation', PingCommand],
-        exclude: [StaffAuditCommand],
-      }
-    : undefined,
-}));
-```
-  </Tab>
-</CodeTabs>
-
-Both *include* and *exclude* accept a mix of `@SlashCommand` classes, `@ContextMenuCommand` classes, and project-relative folder paths. A per-guild *include* overrides the shared `slash.include` for that guild, while shared `slash.exclude` and per-guild *exclude* both apply. Folder selectors match the file where the command class is declared, so compiled builds must emit source maps when using folder filters.
-
-<Callout tone="warning" title="Invalid guild IDs fail before any REST request">
-  Every guild ID declared in `slash.guilds` or in a decorator `guild` field is
-  validated as a 64-bit unsigned Discord snowflake string (maximum
-  `18446744073709551615`) during startup. Non-string values, malformed IDs, or
-  values above the 64-bit limit throw a configuration error before Spraxium
-  sends any command payload to Discord.
-</Callout>
-
-### Migrating global context menus to guild publication
-
-When a bot previously registered context menu commands globally and you switch `spraxium.config.ts` to publish to `slash.guilds`, Discord keeps the old global entries until they are explicitly deleted. Spraxium intentionally skips the global `PUT` when no command targets the global scope so switching to guild publication does not accidentally wipe unrelated global slash commands.
-
-<Callout tone="warning" title="Do not send an empty global PUT if other global commands remain">
-  Sending `PUT /applications/{id}/commands` with an empty array `[]` deletes
-  every global command on your bot, including global slash commands. When
-  migrating only specific context menus to guilds, fetch the global list and
-  delete only the obsolete menu entries by their command IDs.
-</Callout>
-
-<Steps>
-  <Step title="Move your context menu commands to guild scope">
-    Configure `slash.guilds` in `spraxium.config.ts` (or set `guild` on the
-    target `@ContextMenuCommand` classes) and restart the bot so Discord
-    registers the guild-scoped menus.
-  </Step>
-  <Step title="Remove only the obsolete global menu registrations">
-    Run a one-off cleanup script that fetches the current global commands,
-    matches only the migrated context menus by exact *name* and *type*
-    (`ApplicationCommandType.User` or `ApplicationCommandType.Message`), and
-    deletes those IDs while leaving every other global command intact.
-
-```typescript filename="scripts/cleanup-global-menus.ts"
-import {
-  ApplicationCommandType,
-  REST,
-  Routes,
-  type APIApplicationCommand,
-} from 'discord.js';
-
-const clientId = process.env.DISCORD_CLIENT_ID!;
-const token = process.env.DISCORD_TOKEN!;
-
-const obsoleteMenus: ReadonlyArray<{
-  name: string;
-  type: ApplicationCommandType.User | ApplicationCommandType.Message;
-}> = [
-  { name: 'Inspect User', type: ApplicationCommandType.User },
-  { name: 'Staff Audit', type: ApplicationCommandType.Message },
-];
-
-const rest = new REST({ version: '10' }).setToken(token);
-const globalCommands = (await rest.get(
-  Routes.applicationCommands(clientId),
-)) as Array<APIApplicationCommand>;
-
-for (const command of globalCommands) {
-  const shouldDelete = obsoleteMenus.some(
-    (target) => target.name === command.name && target.type === command.type,
-  );
-  if (!shouldDelete) continue;
-
-  await rest.delete(Routes.applicationCommand(clientId, command.id));
-  console.log(`Deleted obsolete global menu "${command.name}" (${command.id})`);
-}
-```
-  </Step>
-  <Step title="Verify the surviving commands in Discord">
-    Confirm that the migrated menus now appear only in the target guilds, that
-    the duplicate global entries are gone, and that your remaining global slash
-    commands and `scope: 'global'` menus still respond normally.
-  </Step>
-</Steps>
 
 ## Guards and permissions
 
@@ -499,4 +324,4 @@ For real runnable patterns, use:
 
 ## Next page
 
-Continue with [Guards Overview](/guide/guards-overview).
+Continue with [Guards Overview](/guards-overview).

@@ -31,7 +31,7 @@ items. It fails for zero. In French, zero takes the singular form (`0 élément`
 zero takes the plural form (`0 items`).
 
 The core insight is that plural selection is a function of both the language and the number. Every
-major language has rules documented in the Unicode CLDR (Common Locale Data Repository) project, and those rules map any integer to one of six named categories: `zero`, `one`, `two`, `few`, `many`, and `other`. Every language uses a subset of these categories, and `other` is always the
+major language has rules documented in the Unicode CLDR (Common Locale Data Repository) project, and those rules map any integer to one of five named categories: `zero`, `one`, `two`, `few`, `many`, and `other`. Every language uses a subset of these categories, and `other` is always the
 mandatory catch-all.
 
 Spraxium's pluralization engine delegates category selection to _Intl.PluralRules_, the V8 engine
@@ -43,22 +43,24 @@ flat translation map.
 Plural keys follow the pattern `baseKey_category`. The base key is the same key you would use for
 _t()_. The category is one of the six CLDR names appended with an underscore separator.
 
-```json filename="locales/commands/en-US.json"
+```json filename="locales/commands/en-US/items.json"
 {
-  "items_zero": "No items in your inventory",
-  "items_one": "One item in your inventory",
-  "items_other": "{{count}} items in your inventory"
+  "items": {
+    "_zero": "No items in your inventory",
+    "_one": "One item in your inventory",
+    "_other": "{{count}} items in your inventory"
+  }
 }
 ```
 
-After flattening with reference name `commands`, the full keys become:
+After flattening with reference name `commands` and file name `items`, the full keys become:
 
-- `commands.items_zero`
-- `commands.items_one`
-- `commands.items_other`
+- `commands.items._zero`
+- `commands.items._one`
+- `commands.items._other`
 
-The engine constructs the lookup key by appending `_` plus the resolved category directly to the base key
-you pass to `tp()` (so plural variants must be sibling keys with the `_category` suffix, not nested under an extra dot).
+The engine constructs the lookup key by appending `_` plus the resolved category to the base key
+you pass to `tp()`.
 
 ## The six categories and when each applies
 
@@ -90,13 +92,13 @@ you pass to `tp()` (so plural variants must be sibling keys with the `_category`
       <TableCell>*few*</TableCell>
       <TableCell>Paucal / small plural</TableCell>
       <TableCell>
-        Russian (2–4, not 12–14), Polish (2–4, not 12–14), Arabic (3–10)
+        Russian (-), Polish (2, 3, 4 not ending in teen), Arabic (-0)
       </TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*many*</TableCell>
       <TableCell>Large plural or irregular</TableCell>
-      <TableCell>Russian (0, 5–20, 25+), Polish (0, 5–21, 25+), Arabic (11–99)</TableCell>
+      <TableCell>Russian (5+, 1-4), Polish (5+), Arabic (1-9)</TableCell>
     </TableRow>
     <TableRow>
       <TableCell>*other*</TableCell>
@@ -106,10 +108,9 @@ you pass to `tp()` (so plural variants must be sibling keys with the `_category`
   </TableBody>
 </Table>
 
-Languages that do not have a dedicated CLDR zero form (such as English, Spanish, and Portuguese) do
-not return `zero` from `Intl.PluralRules` — for example, English maps `0` to `other`, while French
-and Portuguese map `0` to `one`. If you want a dedicated `_zero` phrasing for those locales, configure
-a custom rule in `pluralRules` that returns `'zero'` when `count === 0`.
+Languages that do not have a dedicated zero form (most Western European languages) map zero to
+_other_. This means English `0 items` resolves to `_other`, which is why the zero variant in the
+example above says "No items." You need to provide a `_zero` entry specifically for that phrasing.
 
 ## The resolution algorithm
 
@@ -130,11 +131,11 @@ a custom rule in `pluralRules` that returns `'zero'` when `count === 0`.
     looking up the translated plural form.
   </Step>
   <Step title="Primary locale lookup">
-    Search for the candidate key in each locale along the active locale chain
-    (`locale` -> `fallbackLocales` -> `defaultLocale`) via `LocaleRegistry`.
-    The registry holds one *Map&lt;string, string&gt;* per loaded locale and
-    returns the translated string in O(1) time if the key exists. If the key is
-    found at this step, execution skips ahead to interpolation immediately.
+    Search for the candidate key in the flat map for the requested locale by
+    calling *LocaleRegistry.get(locale)*. The registry holds one *Map&lt;string,
+    string&gt;* per loaded locale and returns the translated string instantly if
+    the key exists. If the key is found at this step, execution skips ahead to
+    interpolation immediately.
   </Step>
   <Step title="Fallback to the _other category">
     If the primary lookup returned nothing and the resolved category is not
@@ -163,8 +164,8 @@ a custom rule in `pluralRules` that returns `'zero'` when `count === 0`.
   </Step>
   <Step title="Variable interpolation">
     Merge the numeric count into the vars object under the key `count`, making
-    it available as `{{count}}` in the translated string without any extra
-    work from the caller. Replace every `{{varName}}` placeholder in the
+    it available as `{{ count }}` in the translated string without any extra
+    work from the caller. Replace every `{{ varName }}` placeholder in the
     resolved string with its corresponding value from the merged vars object.
     The fully interpolated string is returned to the handler that called *tp()*
     or *tpUser()*.
@@ -178,12 +179,14 @@ If you configure `fallbackLocales`, plural resolution runs this lookup for each 
 Russian requires four entries to be correct. If you skip `_few` or `_many`, the engine falls back
 to `_other` for those counts, which may be grammatically incorrect for your specific string.
 
-```json filename="locales/commands/ru.json"
+```json filename="locales/commands/ru/items.json"
 {
-  "items_one": "{{count}} предмет",
-  "items_few": "{{count}} предмета",
-  "items_many": "{{count}} предметов",
-  "items_other": "{{count}} предмета"
+  "items": {
+    "_one": "{{count}} предмет",
+    "_few": "{{count}} предмета",
+    "_many": "{{count}} предметов",
+    "_other": "{{count}} предмета"
+  }
 }
 ```
 
@@ -213,11 +216,13 @@ export class InventoryHandler {
     const count = await getInventoryCount(interaction.user.id);
     const locale = interaction.locale;
 
-    const message = this.i18n.tp('commands.items', locale, count);
+    const message = this.i18n.tp('commands.items', locale, count, { count });
     await interaction.reply(message);
+
   }
 }
-```
+
+````
   </Tab>
   <Tab label="User-resolved locale" language="typescript">
 ```typescript filename="inventory.handler.ts"
@@ -231,17 +236,23 @@ export class InventoryHandler {
   constructor(private readonly i18n: I18nService) {}
 
   async handle(@Ctx() interaction: ChatInputCommandInteraction): Promise<void> {
-    const userId = interaction.user.id;
+    const userId  = interaction.user.id;
     const guildId = interaction.guildId ?? undefined;
-    const count = await getInventoryCount(userId);
+    const count   = await getInventoryCount(userId);
 
     // Resolves locale via user > guild > default priority
-    const message = await this.i18n.tpUser(userId, 'commands.items', count, undefined, guildId);
+    const message = await this.i18n.tpUser(
+      userId,
+      'commands.items',
+      count,
+      { count },
+      guildId,
+    );
 
     await interaction.reply(message);
   }
 }
-```
+````
 
   </Tab>
 </CodeTabs>
@@ -281,10 +292,12 @@ The count passed to _tp()_ or _tpUser()_ is automatically available as `{{count}
 translated string. You do not need to pass it explicitly in the vars object. The engine merges it
 in automatically so that every plural variant can reference the count without extra boilerplate.
 
-```json filename="locales/commands/en-US.json"
+```json filename="items translation showing count use"
 {
-  "items_one": "You have one item remaining",
-  "items_other": "You have {{count}} items remaining"
+  "items": {
+    "_one": "You have one item remaining",
+    "_other": "You have {{count}} items remaining"
+  }
 }
 ```
 
@@ -299,4 +312,4 @@ i18n.tp('commands.items', 'en-US', 5, { maxCapacity: 10 });
 
 ## Next page
 
-Continue with [Localized Component Builders](/guide/i18n-components).
+Continue with [Localized Component Builders](/i18n-components).

@@ -2,7 +2,7 @@
 name: spraxium-schedule
 description: "Run startup, delayed and recurring jobs with the Spraxium schedule package. Use for cron, intervals, persistence, or shard-safe scheduling."
 metadata:
-  framework-version: "0.11.0"
+  framework-version: "0.12.0"
 ---
 
 # Scheduled jobs

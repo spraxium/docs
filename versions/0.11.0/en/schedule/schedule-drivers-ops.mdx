@@ -84,24 +84,7 @@ export default {
 
 ## How a Redis lease works
 
-Install `ioredis` next to `@spraxium/schedule` when you choose the Redis driver. Give replicas that coordinate the same jobs the same Redis database and key prefix. Each run owns a unique token, and the driver checks that token when renewing or releasing the lock. A live job renews the lease at intervals of one third of its TTL. A crash or a network problem can still let it expire, so make jobs that send emails, charge users, or change important data safe to run twice. For a single process, the memory driver holds the lock until the handler finishes.
-
-## Bypassing distributed locks with `local: true`
-
-When running `RedisScheduleDriver` (or any custom distributed `ScheduleDriver`) across multiple shards or processes, some tasks still need to execute on **every** instance—for example, clearing in-memory caches, updating shard-local presence, emitting per-shard metrics, or warming local buffers.
-
-All five decorators (*@Cron*, *@Interval*, *@Timeout*, *@AfterOnline*, and *@RunOnce*) accept `local: true`:
-
-- **No cross-process lock:** The scheduler skips `driver.acquireLock`, `driver.renewLock`, and `driver.releaseLock` for that job, so every process or shard runs it independently on its own schedule.
-- **In-process overlap protection still applies:** If a previous execution of that local job is still running inside the same process, overlapping triggers in that process are skipped.
-- **Graceful shutdown still drains active runs:** Shutdown cancels future timers and waits for in-flight `local: true` handlers to finish before completing.
-- **Single-process compatibility:** Under `MemoryDriver`, `local: true` behaves identically to local execution while documenting intent clearly before you adopt sharding or Redis.
-
-<Callout tone="info" title="Inspecting local jobs at runtime">
-  `ScheduleService.get(name)` and `ScheduleService.getAll()` expose `local` on
-  each `JobStatus` entry so operational commands and dashboards can tell
-  distributed jobs apart from process-local jobs.
-</Callout>
+In 0.10.1, install `ioredis` next to `@spraxium/schedule` when you choose the Redis driver. Give replicas that coordinate the same jobs the same Redis database and key prefix. Each run owns a unique token, and the driver checks that token when renewing or releasing the lock. A live job renews the lease at intervals of one third of its TTL. A crash or a network problem can still let it expire, so make jobs that send emails, charge users, or change important data safe to run twice. For a single process, the memory driver holds the lock until the handler finishes.
 
 ## ScheduleService API
 
